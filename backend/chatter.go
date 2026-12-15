@@ -14,7 +14,7 @@ var singular = map[string]string{
 	"purchase.order": "Purchase Order", "stock.picking": "Transfer", "stock.lot": "Lot/Batch",
 	"mrp.bom": "Bill of Materials", "mrp.production": "Manufacturing Order",
 	"quality.check": "Quality Check", "quality.alert": "Quality Alert", "quality.point": "Control Point",
-	"account.move": "Journal Entry", "account.payment": "Payment",
+	"account.move": "Journal Entry", "account.payment": "Payment", "stock.scrap": "Scrap Order",
 }
 
 func init() {
@@ -114,6 +114,7 @@ func smartButtons(w http.ResponseWriter, r *http.Request) {
 		out = append(out, smart{"Receipt", "🚚", count("SELECT COUNT(*) FROM stock_picking WHERE origin=?", name), "stock.picking", "origin=" + name})
 		out = append(out, smart{"Vendor Bills", "✎", count("SELECT COUNT(*) FROM account_move WHERE invoice_origin=?", name), "account.move", "invoice_origin=" + name})
 	case "mrp.production":
+		out = append(out, smart{"Scraps", "🗑", count("SELECT COUNT(*) FROM stock_scrap WHERE production_id=?", id), "stock.scrap", "production_id=" + id})
 		out = append(out, smart{"Quality Checks", "✔", count("SELECT COUNT(*) FROM quality_check WHERE production_id=?", id), "quality.check", "production_id=" + id})
 	case "stock.picking":
 		out = append(out, smart{"Quality Checks", "✔", count("SELECT COUNT(*) FROM quality_check WHERE picking_id=?", id), "quality.check", "picking_id=" + id})

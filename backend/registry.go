@@ -307,6 +307,8 @@ var Models = []Model{
 			ch("name", "Location").Req().L(),
 			sel("usage", "Location Type", "internal", "Internal Location", "supplier", "Vendor Location", "customer", "Customer Location", "inventory", "Inventory Loss", "production", "Production", "view", "View", "transit", "Transit Location").L(),
 			m2o("warehouse_id", "Warehouse", "stock.warehouse").L(),
+			bo("scrap_location", "Is a Scrap Location?").L(),
+			m2o("valuation_account_id", "Stock Valuation Account", "account.account").L(),
 		},
 	},
 	{
@@ -451,6 +453,7 @@ var Models = []Model{
 			btn("confirm", "Confirm", true, "draft"),
 			btn("start", "Start", false, "confirmed"),
 			btn("produce", "Produce All", true, "confirmed", "progress", "to_close"),
+			btn("scrap", "Scrap", false, "confirmed", "progress", "done"),
 			btn("cancel", "Cancel", false, "draft", "confirmed", "progress"),
 		},
 		Fields: []Field{

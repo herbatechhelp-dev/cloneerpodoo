@@ -228,6 +228,13 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 			label = ref + " - " + productName(tx, m.product)
 		}
 		interim := accID(tx, accInterim)
+		other := dst
+		if du == "internal" {
+			other = src
+		}
+		if acc := locationAccount(tx, other); acc > 0 {
+			interim = acc
+		}
 		v := valuation{}
 		if du == "internal" {
 			v.add(interim, label, 0, val)

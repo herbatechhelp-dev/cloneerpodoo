@@ -87,6 +87,15 @@ func seed() {
 		(19,'PROD1/Secondary','internal',5),(20,'PROD1/Reject','internal',5),(21,'PROD1/Produksi Primary & Secondary','internal',5),
 		(22,'PROD1/Produksi Ruahan & Primary','internal',5),(23,'Retur/Karantina','internal',8),(24,'Retur/Stock','internal',8),
 		(25,'Retur/FG Stock','internal',8),(26,'MIN/Stock','internal',6),(27,'Physical Locations/Subcontracting Location','internal',NULL)`)
+	// virtual scrap locations with their valuation accounts, and the production location on Interim Stock (as on the live instance)
+	for _, l := range []struct {
+		id        int
+		name, acc string
+	}{{28, "Virtual Locations/Scrap/ MO", "51000120"}, {29, "Virtual Locations/Scrap/ Sample Produk QC", "51000120"},
+		{30, "Virtual Locations/Scrap/ Sample Produk R&D", "63110070"}, {31, "Virtual Locations/Scrap/ Loss Inventory", "51000150"}} {
+		db.Exec("INSERT INTO stock_location(id,name,usage,scrap_location,valuation_account_id) VALUES(?,?,'inventory',1,?)", l.id, l.name, accID(db, l.acc))
+	}
+	db.Exec("UPDATE stock_location SET valuation_account_id=? WHERE id=?", accID(db, accInterim), locProd)
 
 	// 42 operation types, same order as the live instance: code, name, warehouse, src, dst, sequence prefix
 	types := []struct {

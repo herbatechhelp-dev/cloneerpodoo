@@ -185,6 +185,8 @@ func defaults(md *Model, in map[string]any) error {
 		set("sale_ok", 1)
 		set("purchase_ok", 1)
 		set("tracking", "none")
+	case "stock.scrap":
+		scrapDefaults(in)
 	case "res.partner":
 		set("company_type", "person")
 	case "account.move", "account.payment":
