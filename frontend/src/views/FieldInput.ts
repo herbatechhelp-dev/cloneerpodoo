@@ -12,6 +12,10 @@ export default defineComponent({
       const set = (v: unknown) => { rec[f.name] = v }
       if (f.type === 'many2one' && ro) return h('a', { class: 'link ro', onClick: () => ctx.openRel(f) }, rec[f.name + '_name'] ?? '')
       if (f.widget === 'badge' && ro) return h('span', { class: ['badge', badge(rec[f.name])] }, display(f, rec))
+      if (f.widget === 'password') {
+        if (ro) return h('span', { class: 'ro' }, '••••••••')
+        return h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Leave empty to keep the current password', value: rec[f.name] ?? '', onInput: (e: any) => set(e.target.value) })
+      }
       if (ro) return h('span', { class: 'ro' }, display(f, rec))
       switch (f.type) {
         case 'many2one':

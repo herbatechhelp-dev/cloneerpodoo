@@ -1,6 +1,6 @@
 # Peta menu Odoo 19.0+e (<database>)
 
-Sumber: `/web/webclient/load_menus` (login user sendiri, hanya baca). Total sekitar 363 entri menu.
+Sumber: `/web/webclient/load_menus` dan `ir.ui.menu` (hanya baca). Total 631 entri menu termasuk Settings > Technical; semuanya ada di `backend/menus.go` beserta grupnya (lihat docs/security.md).
 Tema: dark home screen, banner merah "Database neutralized for testing". Company: PT Herbatech Innopharma Industry.
 
 ## 24 aplikasi (urutan home screen)

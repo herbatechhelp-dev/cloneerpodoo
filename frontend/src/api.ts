@@ -2,30 +2,36 @@ export interface Option { value: string; label: string }
 export interface Field {
   name: string; label: string; type: string; relation?: string
   options?: Option[]; required?: boolean; inList?: boolean; inverse?: string; readonly?: boolean; computed?: boolean; priceFrom?: string
-  page?: string; widget?: string; columns?: string[]; right?: boolean; listOnly?: boolean; if?: string; default?: string
+  page?: string; widget?: string; columns?: string[]; right?: boolean; listOnly?: boolean; if?: string; default?: string; section?: string
 }
 export interface Button { name: string; label: string; states: string[]; primary?: boolean; if?: string }
 export interface ModelMeta {
   name: string; label: string; nameField: string; fields: Field[]
   stateField?: string; steps?: string[]; lockStates?: string[]; buttons?: Button[]; subtotal?: [string, string]; clickable?: boolean
   readonly?: boolean; inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
+  access?: { read: boolean; write: boolean; create: boolean; unlink: boolean }
 }
-export interface Menu { name: string; model?: string; filter?: string; view?: string; icon?: string; color?: string; children?: Menu[] }
+export interface Menu { name: string; model?: string; filter?: string; view?: string; res?: string; icon?: string; color?: string; children?: Menu[] }
+export interface Session { uid: number; user: string; company: string; isAdmin: boolean; isPortal: boolean; debug: boolean; canDebug: boolean }
 export type Row = Record<string, any>
 
+export const debugMode = () => localStorage.getItem('debug') === '1'
+
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, {
-    method, credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  const headers: Record<string, string> = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (debugMode()) headers['X-Debug'] = '1' // developer mode: shows "Technical Features" menus/fields
+  const r = await fetch(url, { method, credentials: 'same-origin', headers, body: body ? JSON.stringify(body) : undefined })
   const data = await r.json().catch(() => ({}))
+  if (r.status === 401 && !url.endsWith('/login') && location.pathname !== '/login') location.href = '/login'
   if (!r.ok) throw Object.assign(new Error(data.error || r.statusText), { status: r.status })
   return data as T
 }
 
 export const api = {
-  login: (login: string, password: string) => req<{ user: string; company: string }>('POST', '/api/login', { login, password }),
+  login: (login: string, password: string) => req<Session>('POST', '/api/login', { login, password }),
+  session: () => req<Session>('GET', '/api/session'),
+  logout: () => req('POST', '/api/logout'),
   menus: () => req<Menu[]>('GET', '/api/menus'),
   meta: (m: string) => req<ModelMeta>('GET', `/api/meta/${m}`),
   list: (m: string, q = '', filters: string | string[] = []) => {

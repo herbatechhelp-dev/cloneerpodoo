@@ -28,6 +28,7 @@ type Field struct {
 	ListOnly  bool     `json:"listOnly,omitempty"`  // shown in list views only
 	If        string   `json:"if,omitempty"`        // visible only when "field=value" / "field!=value"
 	Default   string   `json:"default,omitempty"`   // initial value of new records
+	Section   string   `json:"section,omitempty"`   // header above the field inside a page
 }
 
 type Button struct {
@@ -36,6 +37,7 @@ type Button struct {
 	States  []string `json:"states"` // visible when stateField is one of these
 	Primary bool     `json:"primary,omitempty"`
 	If      string   `json:"if,omitempty"` // extra visibility condition "field=value"
+	Groups  []int    `json:"-"`            // only users in one of these groups see/run it
 }
 
 type Model struct {
@@ -106,7 +108,6 @@ func checklist(n, l string) Field {
 
 // Configuration models (seeded from the live instance).
 var configModels = []Model{
-	{Name: "res.users", Label: "Users", NameField: "name", Fields: []Field{ch("name", "Name").Req().L(), ch("login", "Login").L(), ch("email", "Email").L()}},
 	{Name: "crm.team", Label: "Sales Teams", NameField: "name", Fields: []Field{ch("name", "Sales Team").Req().L(), m2o("user_id", "Team Leader", "res.users").L()}},
 	{Name: "product.pricelist", Label: "Pricelists", NameField: "name", Fields: []Field{ch("name", "Pricelist Name").Req().L(), ch("currency", "Currency").L()}},
 	{Name: "account.payment.term", Label: "Payment Terms", NameField: "name", Fields: []Field{ch("name", "Payment Terms").Req().L(), it("days", "Due (days)").L()}},
@@ -557,7 +558,7 @@ var Models = []Model{
 	},
 }
 
-func init() { Models = append(Models, configModels...) }
+func init() { Models = append(append(Models, configModels...), securityModels()...) }
 
 func findModel(name string) *Model {
 	for i := range Models {

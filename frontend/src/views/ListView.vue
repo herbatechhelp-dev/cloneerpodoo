@@ -47,7 +47,7 @@ const pagerText = computed(() => rows.value.length ? `${offset.value + 1}-${Math
 const isState = (f: Field) => f.name === meta.value?.stateField || f.widget === 'badge'
 const isStar = (f: Field) => f.widget === 'priority'
 // editable list (e.g. Physical Inventory): inline fields, per-row and whole-list buttons
-const inline = (f: Field) => !!meta.value?.inlineEdit?.includes(f.name)
+const inline = (f: Field) => !!meta.value?.inlineEdit?.includes(f.name) && meta.value?.access?.write !== false
 const rowBtns = (r: Row) => (meta.value?.rowButtons ?? []).filter((b) => b.states.includes(meta.value?.stateField ? r[meta.value.stateField] : '') && (!b.if || String(r[b.if.split('=')[0]]) === b.if.split('=')[1]))
 async function saveInline(r: Row, f: Field, v: string) {
   try { await api.update(model, r.id, { [f.name]: v === '' ? null : Number(v) }); await reload() } catch (e: any) { msg.value = e.message }
@@ -137,7 +137,7 @@ function exportCsv() {
 <template>
   <div v-if="meta" class="lv" @click="panel = false; gear = false">
     <div class="cp">
-      <button v-if="!meta.readonly" class="btn primary" @click="open('new')">New</button>
+      <button v-if="!meta.readonly && meta.access?.create !== false" class="btn primary" @click="open('new')">New</button>
       <button v-for="b in meta.listButtons ?? []" :key="b.name" class="btn" :class="{ primary: b.primary }" @click="listAction(b.name)">{{ b.label }}</button>
       <div class="crumbs"><span class="current big">{{ title || meta.label }}
         <span class="gear" @click.stop="gear = !gear">⚙</span>
@@ -165,7 +165,7 @@ function exportCsv() {
       </div>
       <template v-if="selected.size">
         <span class="sel">{{ selected.size }} selected</span>
-        <button v-if="!meta.readonly" class="btn" @click="deleteSelected">🗑 Delete</button>
+        <button v-if="!meta.readonly && meta.access?.unlink !== false" class="btn" @click="deleteSelected">🗑 Delete</button>
       </template>
       <span class="sp" />
       <div class="pager" v-if="view === 'list' && !groups">
@@ -252,7 +252,7 @@ function exportCsv() {
 .sp { flex: 0; }
 .switch { display: flex; } .switch .btn { border-radius: 0; background: var(--btn2); } .switch .btn:first-child { border-radius: 4px 0 0 4px; } .switch .btn:last-child { border-radius: 0 4px 4px 0; }
 .switch .btn.on { background: var(--arrow-cur); color: #fff; border-color: var(--link); }
-.alert { background: #5a2a2a; color: #f8d7da; padding: 6px 16px; }
+.alert { background: #2a0e0e; color: #ffc9c9; border-bottom: 1px solid #6b2323; padding: 6px 16px; }
 .scroll { overflow: auto; flex: 1; }
 table.list { width: 100%; border-collapse: collapse; }
 .list th { text-align: left; font-weight: 500; color: var(--text-strong); padding: 10px 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); white-space: nowrap; }

@@ -52,7 +52,8 @@ watch(rec, () => { dirty.value = JSON.stringify(rec.value) !== pristine }, { dee
 
 const sf = computed(() => meta.value?.stateField ?? '')
 const state = computed(() => (sf.value ? rec.value[sf.value] : ''))
-const editable = computed(() => !meta.value?.lockStates?.includes(state.value))
+const canWrite = computed(() => (isNew ? meta.value?.access?.create : meta.value?.access?.write) !== false)
+const editable = computed(() => canWrite.value && !meta.value?.lockStates?.includes(state.value))
 const stateLabel = (s: string) => meta.value?.fields.find((f) => f.name === sf.value)?.options?.find((o) => o.value === s)?.label ?? s
 const cond = (c?: string) => { if (!c) return true; const [k, v] = c.split('='); return String(rec.value[k]) === v }
 const buttons = computed(() => (isNew ? [] : meta.value?.buttons?.filter((b) => b.states.includes(state.value) && cond(b.if)) ?? []))
@@ -78,7 +79,8 @@ const pages = computed(() => {
   return [...withLines, ...all.filter((p) => !withLines.includes(p))]
 })
 // keep the active tab valid when conditional pages appear/disappear (and once the record is loaded)
-watch(() => pages.value, (ps) => { if (!ps.includes(tab.value)) tab.value = ps[0] ?? '' }, { immediate: true })
+let picked = false // until the user picks a tab, follow the first page (conditional pages appear once the record loads)
+watch(() => pages.value, (ps) => { if (!picked || !ps.includes(tab.value)) tab.value = ps[0] ?? '' }, { immediate: true })
 const inPage = (p: string) => meta.value?.fields.filter((f) => f.page === p && !f.listOnly && shown(f)) ?? []
 // totals only under priced lines (invoices/orders), debit/credit sums under journal items
 const priced = (p: string) => pageO2m(p).some((f) => childMeta.value[f.name]?.subtotal?.length)
@@ -198,13 +200,13 @@ provide('form', { rec, editable, rel, openRel })
 <template>
   <div v-if="meta" class="fv" @click="gear = false">
     <div class="cp">
-      <button v-if="!meta.readonly" class="btn outline" @click="router.push({ path: `/a/${app}/m/${model}/new`, query: { t: listTitle } })">New</button>
+      <button v-if="!meta.readonly && meta.access?.create !== false" class="btn outline" @click="router.push({ path: `/a/${app}/m/${model}/new`, query: { t: listTitle } })">New</button>
       <div class="crumbs">
         <span class="parent" @click="back">{{ listTitle || meta.label }}</span>
         <span class="current">
           {{ isNew ? 'New' : rec[meta.nameField] }}
-          <span v-if="!isNew && !meta.readonly" class="gear" @click.stop="gear = !gear">⚙
-            <div v-if="gear" class="dropdown" style="top:22px;left:0" @click.stop><a @click="duplicate">⧉ Duplicate</a><a @click="del">🗑 Delete</a></div>
+          <span v-if="!isNew && !meta.readonly && (meta.access?.create !== false || meta.access?.unlink !== false)" class="gear" @click.stop="gear = !gear">⚙
+            <div v-if="gear" class="dropdown" style="top:22px;left:0" @click.stop><a v-if="meta.access?.create !== false" @click="duplicate">⧉ Duplicate</a><a v-if="meta.access?.unlink !== false" @click="del">🗑 Delete</a></div>
           </span>
           <template v-if="dirty || isNew">
             <span class="dirty" title="Save manually" @click="save">☁︎⇡</span>
@@ -226,6 +228,7 @@ provide('form', { rec, editable, rel, openRel })
     <div class="body">
       <div class="formcol">
         <div v-if="msg" class="alert" :class="{ err }">{{ msg }}</div>
+        <div v-if="!isNew && !canWrite && !meta.readonly" class="alert ro-note">🔒 Read-only: your access rights do not allow editing this record.</div>
         <div class="statusbar" v-if="sf || buttons.length">
           <div class="btns"><button v-for="(b, i) in buttons" :key="b.name + i" class="btn" :class="{ primary: b.primary }" @click="act(b.name)">{{ b.label }}</button></div>
           <div v-if="sf && steps.length" class="arrows" :class="{ click: meta.clickable }">
@@ -253,7 +256,7 @@ provide('form', { rec, editable, rel, openRel })
           <div v-for="t in headTexts" :key="t.name" class="row full"><label>{{ t.label }}</label><textarea v-model="rec[t.name]" rows="3" :disabled="!editable || t.readonly" /></div>
 
           <template v-if="pages.length">
-            <div class="tabs"><a v-for="p in pages" :key="p" :class="{ on: tab === p }" @click="tab = p">{{ p }}</a></div>
+            <div class="tabs"><a v-for="p in pages" :key="p" :class="{ on: tab === p }" @click="tab = p; picked = true">{{ p }}</a></div>
             <div v-for="p in pages" v-show="tab === p" :key="p" class="tabpane">
               <template v-for="f in pageO2m(p)" :key="f.name">
                 <table class="lines" v-if="childMeta[f.name]">
@@ -298,13 +301,16 @@ provide('form', { rec, editable, rel, openRel })
                 </div>
               </div>
               <div v-if="pageFields(p).length" class="groups pagegrid">
-                <div class="row" v-for="f in pageFields(p)" :key="f.name" :class="{ full: f.type === 'text' }">
+                <template v-for="(f, fi) in pageFields(p)" :key="f.name">
+                <div v-if="f.section && f.section !== pageFields(p)[fi - 1]?.section" class="section-h">{{ f.section }}</div>
+                <div class="row" :class="{ full: f.type === 'text' }">
                   <label>{{ f.label }}</label>
                   <div class="val">
                     <textarea v-if="f.type === 'text'" v-model="rec[f.name]" rows="3" :disabled="!editable || f.readonly" />
                     <FieldInput v-else :f="f" />
                   </div>
                 </div>
+                </template>
               </div>
             </div>
           </template>
@@ -328,8 +334,9 @@ provide('form', { rec, editable, rel, openRel })
 .stat .si { font-size: 16px; } .stat b { display: block; font-weight: 400; font-size: 12px; line-height: 1.2; } .stat em { font-style: normal; color: var(--tab); font-size: 12px; }
 .body { flex: 1; display: flex; min-height: 0; }
 .formcol { flex: 1 1 62%; overflow: auto; padding: 8px 16px 24px; border-right: 1px solid var(--border); }
-.alert { background: #1f4d3a; color: #d1e7dd; padding: 6px 12px; border-radius: 4px; margin-bottom: 8px; }
-.alert.err { background: #5a2a2a; color: #f8d7da; }
+.alert { background: #0d2a1d; color: #b9f0cf; border: 1px solid #1d5a3c; padding: 6px 12px; border-radius: 4px; margin-bottom: 8px; }
+.alert.ro-note { background: var(--surface2); color: var(--muted); border-color: var(--border); }
+.alert.err { background: #2a0e0e; color: #ffc9c9; border-color: #6b2323; }
 .statusbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; min-height: 30px; }
 .btns { display: flex; gap: 4px; flex-wrap: wrap; }
 .arrows { display: flex; }
@@ -340,7 +347,7 @@ provide('form', { rec, editable, rel, openRel })
 .arrow.cur { background: var(--link); color: #fff; }
 .arrow.cur > span { position: relative; z-index: 1; }
 .arrow.cur::before { content: ''; position: absolute; inset: 1px 1px 1px 2px; background: var(--arrow-cur); clip-path: inherit; }
-.arrow.bad { background: var(--danger); } .arrow.bad::before { background: #4a2526; }
+.arrow.bad { background: var(--danger); } .arrow.bad::before { background: #3a1415; }
 .sheet { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 16px 16px 24px; }
 .title { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
 .tl { flex: 1; }

@@ -544,15 +544,15 @@ func moveReverse(tx *sql.Tx, id int64, state string) error {
 		return notAllowed(state)
 	}
 	var mt, name string
-	var partner, journal int64
-	tx.QueryRow("SELECT move_type,name,partner_id,journal_id FROM account_move WHERE id=?", id).Scan(&mt, &name, &partner, &journal)
+	var partner, journal, owner int64
+	tx.QueryRow("SELECT move_type,name,partner_id,journal_id,IFNULL(invoice_user_id,1) FROM account_move WHERE id=?", id).Scan(&mt, &name, &partner, &journal, &owner)
 	rt := map[string]string{"out_invoice": "out_refund", "in_invoice": "in_refund"}[mt]
 	if rt == "" {
 		return errors.New("only invoices and bills can be reversed")
 	}
 	nid, err := insertRow(tx, findModel("account.move"), map[string]any{
 		"move_type": rt, "name": "/", "partner_id": partner, "journal_id": journal, "ref": "Reversal of: " + name,
-		"reversed_entry_id": id, "date": time.Now().Format("2006-01-02"), "state": "draft", "invoice_user_id": adminUser,
+		"reversed_entry_id": id, "date": time.Now().Format("2006-01-02"), "state": "draft", "invoice_user_id": owner,
 	})
 	if err != nil {
 		return err
@@ -713,9 +713,12 @@ func purchaseCreateBill(tx *sql.Tx, id int64, state string) error {
 func invoiceFromOrder(tx *sql.Tx, id int64, tbl, mt string, journal int64, linesSQL string) error {
 	var name string
 	var partner int64
-	var term sql.NullInt64
+	var term, owner sql.NullInt64
 	termCol := "payment_term_id"
-	tx.QueryRow("SELECT name,partner_id,"+termCol+" FROM "+tbl+" WHERE id=?", id).Scan(&name, &partner, &term)
+	tx.QueryRow("SELECT name,partner_id,"+termCol+",user_id FROM "+tbl+" WHERE id=?", id).Scan(&name, &partner, &term, &owner)
+	if !owner.Valid {
+		owner.Int64 = adminUser
+	}
 	rows, err := tx.Query(linesSQL, id)
 	if err != nil {
 		return err
@@ -738,7 +741,7 @@ func invoiceFromOrder(tx *sql.Tx, id int64, tbl, mt string, journal int64, lines
 	}
 	move := map[string]any{
 		"move_type": mt, "name": "/", "partner_id": partner, "journal_id": journal, "invoice_origin": name,
-		"date": time.Now().Format("2006-01-02"), "state": "draft", "invoice_user_id": adminUser,
+		"date": time.Now().Format("2006-01-02"), "state": "draft", "invoice_user_id": owner.Int64,
 	}
 	if term.Valid {
 		move["invoice_payment_term_id"] = term.Int64

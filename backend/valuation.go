@@ -396,6 +396,9 @@ func runCollectionAction(w http.ResponseWriter, r *http.Request) {
 	if md == nil {
 		return
 	}
+	if deny(w, envOf(r).check(md, 0, "write")) {
+		return
+	}
 	fn := collectionActions[md.Name][r.PathValue("name")]
 	if fn == nil {
 		jsonOut(w, 404, map[string]string{"error": "unknown action"})

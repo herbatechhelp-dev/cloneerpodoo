@@ -55,10 +55,10 @@ const asOf = () => new Date(date.value + 'T00:00:00').toLocaleDateString('en-US'
 .sc { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .asof { position: relative; margin: 0 auto; background: var(--btn2); padding: 5px 12px; border-radius: 4px; font-weight: 600; cursor: pointer; }
 .asof input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.alert { background: #1f4d3a; color: #d1e7dd; padding: 6px 16px; } .alert.err { background: #5a2a2a; color: #f8d7da; }
+.alert { background: #0d2a1d; color: #b9f0cf; padding: 6px 16px; } .alert.err { background: #2a0e0e; color: #ffc9c9; }
 .scroll { flex: 1; overflow: auto; padding: 24px; }
 .sheet { max-width: 800px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 24px; }
-.sec { display: grid; grid-template-columns: 1fr 1fr; background: #2c3040; padding: 6px 12px; }
+.sec { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface2); padding: 6px 12px; }
 .sec.gap { margin-top: 20px; }
 .sec .t { font-weight: 700; } .sec .link { color: var(--link); } .sec b { font-weight: 700; }
 .row { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 16px; border-bottom: 1px solid var(--border); }

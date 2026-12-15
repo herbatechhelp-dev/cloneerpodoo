@@ -58,10 +58,10 @@ label { display: flex; align-items: center; gap: 6px; } label input { width: 150
 .scroll { flex: 1; overflow: auto; padding: 12px 24px; }
 table { width: 100%; max-width: 1200px; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); }
 th { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--border); font-weight: 500; color: var(--text-strong); }
-td { padding: 6px 16px; border-bottom: 1px solid #2f3341; white-space: nowrap; }
+td { padding: 6px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .n { text-align: right; width: 170px; }
 tr.b td { font-weight: 700; color: var(--text-strong); }
-tr.l0 td { background: #2c3040; }
+tr.l0 td { background: var(--surface2); }
 tr.l1 { cursor: pointer; }
 tr.link:hover td, tr.l1:hover td { background: var(--hover); }
 tr.link td:first-child { color: var(--link); }

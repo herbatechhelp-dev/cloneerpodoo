@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 	"strings"
 )
 
@@ -27,7 +28,14 @@ func seed() {
 		q("INSERT INTO " + tbl + "(" + col + ") VALUES " + strings.Join(rows, ","))
 	}
 
-	q(`INSERT INTO res_users(id,name,login,email) VALUES (1,'Administrator','admin','admin@herbatech.example'),(2,'Finance Officer','finance','finance@herbatech.example')`)
+	seedUsers()
+	if tx, err := db.Begin(); err == nil {
+		seedSecurity(tx)
+		seedExtra(tx)
+		if err := tx.Commit(); err != nil {
+			log.Fatal(err)
+		}
+	}
 	q(`INSERT INTO crm_team(id,name,user_id) VALUES (1,'Sales',1)`)
 	// company settings as on the live instance: periodic valuation, anglo-saxon, STJ journal
 	db.Exec(`INSERT INTO res_company(id,name,inventory_valuation,inventory_period,anglo_saxon_accounting,account_stock_journal_id,account_stock_valuation_id)
@@ -199,8 +207,8 @@ func seed() {
 	y := fmt.Sprint(2026)
 	q(`INSERT INTO sale_order(id,name,create_date,partner_id,date_order,pricelist_id,payment_term_id,user_id,team_id,warehouse_id,picking_policy,
 		amount_untaxed,amount_tax,amount_total,state,invoice_status) VALUES
-		(1,'SO-00001/HERBATECH/12/` + y + `','2026-12-10 10:02:00',2,'2026-12-10 10:10:00',1,1,2,1,4,'direct',4250000,467500,4717500,'sale','to invoice'),
-		(2,'SO-00002/HERBATECH/12/` + y + `','2026-12-12 09:14:00',3,'2026-12-12 09:14:00',1,4,2,1,4,'direct',850000,93500,943500,'draft','no')`)
+		(1,'SO-00001/HERBATECH/12/` + y + `','2026-12-10 10:02:00',2,'2026-12-10 10:10:00',1,1,3,1,4,'direct',4250000,467500,4717500,'sale','to invoice'),
+		(2,'SO-00002/HERBATECH/12/` + y + `','2026-12-12 09:14:00',3,'2026-12-12 09:14:00',1,4,8,1,4,'direct',850000,93500,943500,'draft','no')`)
 	q(`INSERT INTO sale_order_line(order_id,product_id,name,product_uom_qty,qty_delivered,qty_invoiced,product_uom_id,price_unit,tax_id,price_subtotal,price_tax) VALUES
 		(1,1,'Vitameal Active Balance',50,0,0,18,85000,9,4250000,467500),(2,1,'Vitameal Active Balance',10,0,0,18,85000,9,850000,93500)`)
 	q(`INSERT INTO stock_picking(id,name,picking_type_id,picking_type_code,partner_id,location_id,location_dest_id,scheduled_date,origin,state,priority,move_type) VALUES
@@ -218,4 +226,47 @@ func seed() {
 		('QCP00002','Kadar Air Ruahan',2,31,1,'operation','measure',5,'%',0,7,1,'Moisture analyzer, maksimum 7%.'),
 		('QCP00003','Uji Mikrobiologi Produk Jadi',NULL,32,1,'operation','passfail',NULL,'',NULL,NULL,1,'ALT dan kapang/khamir sesuai standar BPOM.')`)
 	seedOpeningValuation()
+}
+
+// seedUsers: the administrator (all apps as Administrator, like the live admin) and one demo
+// user per role. Demo password: "demo"; admin password: ADMIN_PASSWORD or "admin".
+func seedUsers() {
+	adminPw := os.Getenv("ADMIN_PASSWORD")
+	if adminPw == "" {
+		adminPw = "admin"
+	}
+	type demo struct {
+		id                 int
+		name, login, roles string
+	}
+	all := "role_sales=23 role_project=52 role_appointment=44 role_inventory=67 role_purchase=60 role_mrp=83 role_quality=90 role_maintenance=1 " +
+		"role_accounting=28 role_bank=1 role_employees=40 role_timeoff=106 role_payroll=97 role_planning=50 role_surveys=42 role_canned=1 " +
+		"role_dashboard=1 role_sign=48 role_products=1 role_contact=1 role_export=1 role_admin=4 x_multi_company=1"
+	users := []demo{
+		{1, "Administrator", "admin", all},
+		{2, "Finance Officer", "finance", "role_accounting=28 role_bank=1 role_contact=1 role_export=1"},
+		{3, "Sales Staff", "sales", "role_sales=21 role_contact=1"},
+		{4, "Purchasing Staff", "purchase", "role_purchase=59 role_contact=1"},
+		{5, "Warehouse Staff", "gudang", "role_inventory=66"},
+		{6, "Production Staff", "produksi", "role_mrp=82"},
+		{7, "QC Analyst", "qc", "role_quality=90"},
+		{8, "Sales Manager", "salesmgr", "role_sales=23 role_contact=1 role_export=1"},
+	}
+	for _, u := range users {
+		pw := "demo"
+		if u.id == 1 {
+			pw = adminPw
+		}
+		cols := []string{"id", "name", "login", "email", "user_type", "active", "password"}
+		vals := []any{u.id, u.name, u.login, u.login + "@herbatech.example", "internal", 1, hashPassword(pw)}
+		for _, kv := range strings.Fields(u.roles) {
+			k, v, _ := strings.Cut(kv, "=")
+			cols = append(cols, k)
+			vals = append(vals, v)
+		}
+		ph := strings.TrimRight(strings.Repeat("?,", len(cols)), ",")
+		if _, err := db.Exec("INSERT INTO res_users("+strings.Join(cols, ",")+") VALUES("+ph+")", vals...); err != nil {
+			log.Fatal(err)
+		}
+	}
 }

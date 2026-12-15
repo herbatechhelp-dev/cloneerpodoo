@@ -51,20 +51,26 @@ func migrate() {
 // ---- auth (in-memory sessions; dev only) ----
 var (
 	sessMu   sync.Mutex
-	sessions = map[string]string{}
+	sessions = map[string]int64{}
 )
 
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie("sid")
 		sessMu.Lock()
-		_, ok := sessions[valOf(c, err)]
+		uid, ok := sessions[valOf(c, err)]
 		sessMu.Unlock()
 		if !ok {
 			jsonOut(w, 401, map[string]string{"error": "unauthorized"})
 			return
 		}
-		next(w, r)
+		e, err := loadEnv(uid)
+		if err != nil {
+			jsonOut(w, 401, map[string]string{"error": "unauthorized"})
+			return
+		}
+		e.Debug = r.Header.Get("X-Debug") == "1"
+		next(w, withEnv(r, e))
 	}
 }
 
@@ -84,22 +90,34 @@ func jsonOut(w http.ResponseWriter, code int, v any) {
 func login(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Login, Password string }
 	json.NewDecoder(r.Body).Decode(&in)
-	pw := os.Getenv("ADMIN_PASSWORD")
-	if pw == "" {
-		pw = "admin"
-	}
-	if in.Login != "admin" || in.Password != pw {
+	var uid int64
+	var hash, utype string
+	err := db.QueryRow("SELECT id, IFNULL(password,''), IFNULL(user_type,'internal') FROM res_users WHERE login=? AND IFNULL(active,1)=1", in.Login).Scan(&uid, &hash, &utype)
+	if err != nil || !checkPassword(hash, in.Password) {
 		jsonOut(w, 401, map[string]string{"error": "Wrong login/password"})
+		return
+	}
+	if utype != "internal" {
+		jsonOut(w, 403, map[string]string{"error": "Portal and public users cannot open the backend"})
 		return
 	}
 	b := make([]byte, 24)
 	rand.Read(b)
 	sid := hex.EncodeToString(b)
 	sessMu.Lock()
-	sessions[sid] = in.Login
+	sessions[sid] = uid
 	sessMu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: "sid", Value: sid, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
-	jsonOut(w, 200, map[string]string{"user": "Administrator", "company": "PT Herbatech Innopharma Industry"})
+	e, _ := loadEnv(uid)
+	sessionInfo(w, withEnv(r, e))
+}
+
+func deny(w http.ResponseWriter, err error) bool {
+	if err != nil {
+		jsonOut(w, 403, map[string]string{"error": err.Error()})
+		return true
+	}
+	return false
 }
 
 // ---- generic CRUD ----
@@ -158,9 +176,17 @@ func list(w http.ResponseWriter, r *http.Request) {
 	if md == nil {
 		return
 	}
+	e := envOf(r)
+	if deny(w, e.check(md, 0, "read")) {
+		return
+	}
 	q := "SELECT * FROM " + table(md.Name)
 	args := []any{}
 	conds := []string{}
+	if where, a := e.ruleSQL(md, "read"); where != "" {
+		conds = append(conds, "("+where+")")
+		args = append(args, a...)
+	}
 	if s := r.URL.Query().Get("q"); s != "" {
 		conds = append(conds, md.NameField+" LIKE ?")
 		args = append(args, "%"+s+"%")
@@ -198,6 +224,10 @@ func get(w http.ResponseWriter, r *http.Request) {
 	if md == nil {
 		return
 	}
+	gid, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if deny(w, envOf(r).check(md, gid, "read")) {
+		return
+	}
 	rows, err := db.Query("SELECT * FROM "+table(md.Name)+" WHERE id=?", r.PathValue("id"))
 	if err != nil {
 		jsonOut(w, 500, map[string]string{"error": err.Error()})
@@ -224,7 +254,7 @@ func values(md *Model, in map[string]any) ([]string, []any) {
 			continue
 		}
 		if f.Type == "bool" {
-			if b, _ := v.(bool); b {
+			if truthy(v) {
 				v = 1
 			} else {
 				v = 0
@@ -245,9 +275,15 @@ func create(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, 403, map[string]string{"error": "these records are generated automatically and cannot be changed"})
 		return
 	}
+	e := envOf(r)
+	if deny(w, e.check(md, 0, "create")) {
+		return
+	}
 	in := map[string]any{}
 	json.NewDecoder(r.Body).Decode(&in)
 	stripReadonly(md, in)
+	passwordInput(md, in)
+	ownerDefaults(md, in, e)
 	if err := defaults(md, in); err != nil {
 		jsonOut(w, 400, map[string]string{"error": err.Error()})
 		return
@@ -264,6 +300,11 @@ func create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := res.LastInsertId()
+	if !e.recordAllowed(md, id, "create") {
+		db.Exec("DELETE FROM "+table(md.Name)+" WHERE id=?", id)
+		deny(w, e.check(md, id, "create"))
+		return
+	}
 	saveChildren(md, id, in)
 	logCreated(md, id)
 	jsonOut(w, 201, map[string]int64{"id": id})
@@ -281,11 +322,15 @@ func update(w http.ResponseWriter, r *http.Request) {
 	in := map[string]any{}
 	json.NewDecoder(r.Body).Decode(&in)
 	idn, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if deny(w, envOf(r).check(md, idn, "write")) {
+		return
+	}
 	if locked(md, idn) {
 		jsonOut(w, 400, map[string]string{"error": "This document is locked in its current state"})
 		return
 	}
 	stripReadonly(md, in)
+	passwordInput(md, in)
 	names, vals := values(md, in)
 	if len(names) == 0 {
 		saveChildren(md, idn, in)
@@ -315,6 +360,9 @@ func remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))
+	if deny(w, envOf(r).check(md, int64(id), "unlink")) {
+		return
+	}
 	if locked(md, int64(id)) && stateOf(md, int64(id)) != "cancel" {
 		jsonOut(w, 400, map[string]string{"error": "Cancel this document before deleting it"})
 		return
@@ -340,10 +388,12 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/login", login)
-	mux.HandleFunc("GET /api/menus", auth(func(w http.ResponseWriter, r *http.Request) { jsonOut(w, 200, Menus) }))
+	mux.HandleFunc("POST /api/logout", logout)
+	mux.HandleFunc("GET /api/session", auth(sessionInfo))
+	mux.HandleFunc("GET /api/menus", auth(func(w http.ResponseWriter, r *http.Request) { jsonOut(w, 200, visibleMenus(envOf(r), Menus)) }))
 	mux.HandleFunc("GET /api/meta/{model}", auth(func(w http.ResponseWriter, r *http.Request) {
 		if md := modelOr404(w, r); md != nil {
-			jsonOut(w, 200, md)
+			jsonOut(w, 200, metaFor(md, envOf(r)))
 		}
 	}))
 	mux.HandleFunc("GET /api/models/{model}", auth(list))
@@ -353,12 +403,12 @@ func main() {
 	mux.HandleFunc("DELETE /api/models/{model}/{id}", auth(remove))
 	mux.HandleFunc("POST /api/models/{model}/{id}/action/{name}", auth(runAction))
 	mux.HandleFunc("POST /api/models/{model}/action/{name}", auth(runCollectionAction))
-	mux.HandleFunc("GET /api/chatter/{model}/{id}", auth(chatterList))
-	mux.HandleFunc("POST /api/chatter/{model}/{id}", auth(chatterPost))
-	mux.HandleFunc("GET /api/smart/{model}/{id}", auth(smartButtons))
-	mux.HandleFunc("GET /api/report/{name}", auth(reportHandler))
-	mux.HandleFunc("GET /api/stock-closing", auth(stockClosingReport))
-	mux.HandleFunc("POST /api/stock-closing", auth(stockClosingPost))
+	mux.HandleFunc("GET /api/chatter/{model}/{id}", auth(guardRecord("read", chatterList)))
+	mux.HandleFunc("POST /api/chatter/{model}/{id}", auth(guardRecord("read", chatterPost)))
+	mux.HandleFunc("GET /api/smart/{model}/{id}", auth(guardRecord("read", smartButtons)))
+	mux.HandleFunc("GET /api/report/{name}", auth(guardGroups(reportHandler, gAccReadonly, gInvBanks)))
+	mux.HandleFunc("GET /api/stock-closing", auth(guardGroups(stockClosingReport, gAccReadonly)))
+	mux.HandleFunc("POST /api/stock-closing", auth(guardGroups(stockClosingPost, gBookkeeper, gAccAdmin)))
 
 	port := os.Getenv("PORT")
 	if port == "" {

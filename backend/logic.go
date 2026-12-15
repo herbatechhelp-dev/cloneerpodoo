@@ -200,6 +200,10 @@ func compute(md *Model, rows []map[string]any) {
 	for _, row := range rows {
 		row["display_name"] = row[md.NameField]
 		switch md.Name {
+		case "res.users":
+			computeUser(row)
+		case "res.groups":
+			computeGroup(row)
 		case "product.template":
 			var q sql.NullFloat64
 			db.QueryRow(`SELECT SUM(q.quantity) FROM stock_quant q JOIN stock_location l ON l.id=q.location_id
@@ -427,6 +431,13 @@ func runAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if deny(w, envOf(r).check(md, id, "write")) {
+		return
+	}
+	if !envOf(r).buttonAllowed(md, name) {
+		jsonOut(w, 403, map[string]string{"error": "You are not allowed to perform this action"})
+		return
+	}
 	tx, err := db.Begin()
 	if err != nil {
 		jsonOut(w, 500, map[string]string{"error": err.Error()})
