@@ -49,6 +49,7 @@ type Model struct {
 	Buttons     []Button `json:"buttons,omitempty"`
 	Subtotal    []string `json:"subtotal,omitempty"`    // line model: qty field, price field
 	InlineEdit  []string `json:"inlineEdit,omitempty"`  // list: fields editable in place
+	Readonly    bool     `json:"readonly,omitempty"`    // generated records: no create, edit or delete from the UI
 	RowButtons  []Button `json:"rowButtons,omitempty"`  // list: buttons on each row
 	ListButtons []Button `json:"listButtons,omitempty"` // list: buttons acting on the whole list
 	Fields      []Field  `json:"fields"`

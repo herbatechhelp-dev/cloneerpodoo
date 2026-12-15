@@ -72,7 +72,7 @@ var Menus = []Menu{
 			m("Procurement", m("Replenishment")),
 			mf("Status Batch QC (PRD)", "stock.lot", "qc_state=pending,rejected")),
 		m("Products", mm("Products", "product.template"), m("Product Variants"), mm("Lots / Serial Numbers", "stock.lot")),
-		m("Reporting", mm("Stock", "stock.quant"), mm("Locations", "stock.location"), mf("Moves History", "stock.move", "state=done")),
+		m("Reporting", mm("Stock", "stock.quant"), mm("Locations", "stock.location"), mf("Moves History", "stock.move", "state=done"), mm("Valuation", "stock.valuation.layer")),
 		m("Configuration", m("Settings"), m("Warehouse Management", mm("Warehouses", "stock.warehouse"), mm("Operations Types", "stock.picking.type"), mm("Locations", "stock.location"), m("Routes"), m("Rules"), m("Storage Categories"), m("Putaway Rules")), m("Products", mm("Categories", "product.category"), m("Attributes"), mm("Units & Packagings", "uom.uom")))),
 	app("Manufacturing", "🏭", "#2fa36b", mf("Overview", "mrp.production", "state=confirmed,progress"),
 		m("Operations", mm("Manufacturing Orders", "mrp.production"), mm("Work Orders", "mrp.workorder"), m("Unbuild Orders"), m("Scrap")),

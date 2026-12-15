@@ -241,6 +241,10 @@ func create(w http.ResponseWriter, r *http.Request) {
 	if md == nil {
 		return
 	}
+	if md.Readonly {
+		jsonOut(w, 403, map[string]string{"error": "these records are generated automatically and cannot be changed"})
+		return
+	}
 	in := map[string]any{}
 	json.NewDecoder(r.Body).Decode(&in)
 	stripReadonly(md, in)
@@ -268,6 +272,10 @@ func create(w http.ResponseWriter, r *http.Request) {
 func update(w http.ResponseWriter, r *http.Request) {
 	md := modelOr404(w, r)
 	if md == nil {
+		return
+	}
+	if md.Readonly {
+		jsonOut(w, 403, map[string]string{"error": "these records are generated automatically and cannot be changed"})
 		return
 	}
 	in := map[string]any{}
@@ -300,6 +308,10 @@ func update(w http.ResponseWriter, r *http.Request) {
 func remove(w http.ResponseWriter, r *http.Request) {
 	md := modelOr404(w, r)
 	if md == nil {
+		return
+	}
+	if md.Readonly {
+		jsonOut(w, 403, map[string]string{"error": "these records are generated automatically and cannot be changed"})
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))

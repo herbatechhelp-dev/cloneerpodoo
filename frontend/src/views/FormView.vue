@@ -198,12 +198,12 @@ provide('form', { rec, editable, rel, openRel })
 <template>
   <div v-if="meta" class="fv" @click="gear = false">
     <div class="cp">
-      <button class="btn outline" @click="router.push({ path: `/a/${app}/m/${model}/new`, query: { t: listTitle } })">New</button>
+      <button v-if="!meta.readonly" class="btn outline" @click="router.push({ path: `/a/${app}/m/${model}/new`, query: { t: listTitle } })">New</button>
       <div class="crumbs">
         <span class="parent" @click="back">{{ listTitle || meta.label }}</span>
         <span class="current">
           {{ isNew ? 'New' : rec[meta.nameField] }}
-          <span v-if="!isNew" class="gear" @click.stop="gear = !gear">⚙
+          <span v-if="!isNew && !meta.readonly" class="gear" @click.stop="gear = !gear">⚙
             <div v-if="gear" class="dropdown" style="top:22px;left:0" @click.stop><a @click="duplicate">⧉ Duplicate</a><a @click="del">🗑 Delete</a></div>
           </span>
           <template v-if="dirty || isNew">

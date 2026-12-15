@@ -137,7 +137,7 @@ function exportCsv() {
 <template>
   <div v-if="meta" class="lv" @click="panel = false; gear = false">
     <div class="cp">
-      <button class="btn primary" @click="open('new')">New</button>
+      <button v-if="!meta.readonly" class="btn primary" @click="open('new')">New</button>
       <button v-for="b in meta.listButtons ?? []" :key="b.name" class="btn" :class="{ primary: b.primary }" @click="listAction(b.name)">{{ b.label }}</button>
       <div class="crumbs"><span class="current big">{{ title || meta.label }}
         <span class="gear" @click.stop="gear = !gear">⚙</span>
@@ -165,7 +165,7 @@ function exportCsv() {
       </div>
       <template v-if="selected.size">
         <span class="sel">{{ selected.size }} selected</span>
-        <button class="btn" @click="deleteSelected">🗑 Delete</button>
+        <button v-if="!meta.readonly" class="btn" @click="deleteSelected">🗑 Delete</button>
       </template>
       <span class="sp" />
       <div class="pager" v-if="view === 'list' && !groups">

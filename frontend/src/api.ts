@@ -8,7 +8,7 @@ export interface Button { name: string; label: string; states: string[]; primary
 export interface ModelMeta {
   name: string; label: string; nameField: string; fields: Field[]
   stateField?: string; steps?: string[]; lockStates?: string[]; buttons?: Button[]; subtotal?: [string, string]; clickable?: boolean
-  inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
+  readonly?: boolean; inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
 }
 export interface Menu { name: string; model?: string; filter?: string; view?: string; icon?: string; color?: string; children?: Menu[] }
 export type Row = Record<string, any>

@@ -11,7 +11,7 @@ import (
 
 func init() {
 	Models = append(Models, Model{
-		Name: "stock.valuation.layer", Label: "Stock Valuation", NameField: "description",
+		Name: "stock.valuation.layer", Label: "Stock Valuation", NameField: "description", Readonly: true,
 		Fields: []Field{
 			dt("create_date", "Date").L().R(),
 			ch("description", "Reference").L().R(),

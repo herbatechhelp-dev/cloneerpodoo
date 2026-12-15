@@ -41,7 +41,7 @@ function entries(top: Menu): Entry[] {
           <div v-if="open === m.name" class="dropdown menu-drop">
             <template v-for="e in entries(m)" :key="e.kind + e.m.name + e.path.join()">
               <div v-if="e.kind === 'header'" class="header">{{ e.m.name }}</div>
-              <router-link v-else :to="link(app.name, e.m, e.path)" :class="{ indent: e.path.length > 2 }" @click="open = ''">{{ e.m.name }}</router-link>
+              <router-link v-else :to="link(app.name, e.m, e.path)" :class="{ indent: e.path.length > 2 }" @click.stop="open = ''">{{ e.m.name }}</router-link>
             </template>
           </div>
         </template>
