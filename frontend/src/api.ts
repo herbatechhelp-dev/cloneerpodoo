@@ -1,0 +1,46 @@
+export interface Option { value: string; label: string }
+export interface Field {
+  name: string; label: string; type: string; relation?: string
+  options?: Option[]; required?: boolean; inList?: boolean; inverse?: string; readonly?: boolean; computed?: boolean; priceFrom?: string
+  page?: string; widget?: string; columns?: string[]; right?: boolean; listOnly?: boolean; if?: string; default?: string
+}
+export interface Button { name: string; label: string; states: string[]; primary?: boolean; if?: string }
+export interface ModelMeta {
+  name: string; label: string; nameField: string; fields: Field[]
+  stateField?: string; steps?: string[]; lockStates?: string[]; buttons?: Button[]; subtotal?: [string, string]; clickable?: boolean
+  inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
+}
+export interface Menu { name: string; model?: string; filter?: string; view?: string; icon?: string; color?: string; children?: Menu[] }
+export type Row = Record<string, any>
+
+async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const r = await fetch(url, {
+    method, credentials: 'same-origin',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw Object.assign(new Error(data.error || r.statusText), { status: r.status })
+  return data as T
+}
+
+export const api = {
+  login: (login: string, password: string) => req<{ user: string; company: string }>('POST', '/api/login', { login, password }),
+  menus: () => req<Menu[]>('GET', '/api/menus'),
+  meta: (m: string) => req<ModelMeta>('GET', `/api/meta/${m}`),
+  list: (m: string, q = '', filters: string | string[] = []) => {
+    const fs = (Array.isArray(filters) ? filters : [filters]).filter(Boolean)
+    const extra = fs.map((f) => { const i = f.indexOf('='); return `&f_${f.slice(0, i)}=${encodeURIComponent(f.slice(i + 1))}` }).join('')
+    return req<Row[]>('GET', `/api/models/${m}?q=${encodeURIComponent(q)}${extra}`)
+  },
+  action: (m: string, id: string | number, name: string) => req<{ ok: boolean; open?: { model: string; id: number } }>('POST', `/api/models/${m}/${id}/action/${name}`),
+  report: (name: string, from: string, to: string) => req<{ title: string; columns: string[]; rows: { label: string; values: number[]; level: number; bold?: boolean; link?: string }[] }>('GET', `/api/report/${name}?date_from=${from}&date_to=${to}`),
+  get: (m: string, id: string | number) => req<Row>('GET', `/api/models/${m}/${id}`),
+  create: (m: string, v: Row) => req<{ id: number }>('POST', `/api/models/${m}`, v),
+  update: (m: string, id: string | number, v: Row) => req('PUT', `/api/models/${m}/${id}`, v),
+  remove: (m: string, id: string | number) => req('DELETE', `/api/models/${m}/${id}`),
+  chatter: (m: string, id: string | number) => req<Row[]>('GET', `/api/chatter/${m}/${id}`),
+  post: (m: string, id: string | number, body: string, kind: 'message' | 'note') => req('POST', `/api/chatter/${m}/${id}`, { body, kind }),
+  collectionAction: (m: string, name: string) => req<{ ok: boolean }>('POST', `/api/models/${m}/action/${name}`),
+  smart: (m: string, id: string | number) => req<{ label: string; icon: string; count: number; model: string; filter: string }[]>('GET', `/api/smart/${m}/${id}`),
+}

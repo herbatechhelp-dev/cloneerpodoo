@@ -1,0 +1,354 @@
+package main
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+
+	_ "modernc.org/sqlite"
+)
+
+var db *sql.DB
+
+func table(model string) string { return strings.ReplaceAll(model, ".", "_") }
+
+func sqlType(t string) string {
+	switch t {
+	case "bool", "int", "many2one":
+		return "INTEGER"
+	case "float":
+		return "REAL"
+	}
+	return "TEXT"
+}
+
+func migrate() {
+	for _, md := range Models {
+		cols := []string{"id INTEGER PRIMARY KEY AUTOINCREMENT"}
+		for _, f := range md.Fields {
+			if !f.stored() {
+				continue
+			}
+			cols = append(cols, f.Name+" "+sqlType(f.Type))
+		}
+		if findField(&md, "create_date") == nil {
+			cols = append(cols, "create_date TEXT DEFAULT CURRENT_TIMESTAMP")
+		}
+		if _, err := db.Exec("CREATE TABLE IF NOT EXISTS " + table(md.Name) + " (" + strings.Join(cols, ",") + ")"); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+
+// ---- auth (in-memory sessions; dev only) ----
+var (
+	sessMu   sync.Mutex
+	sessions = map[string]string{}
+)
+
+func auth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie("sid")
+		sessMu.Lock()
+		_, ok := sessions[valOf(c, err)]
+		sessMu.Unlock()
+		if !ok {
+			jsonOut(w, 401, map[string]string{"error": "unauthorized"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+func valOf(c *http.Cookie, err error) string {
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+func jsonOut(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func login(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Login, Password string }
+	json.NewDecoder(r.Body).Decode(&in)
+	pw := os.Getenv("ADMIN_PASSWORD")
+	if pw == "" {
+		pw = "admin"
+	}
+	if in.Login != "admin" || in.Password != pw {
+		jsonOut(w, 401, map[string]string{"error": "Wrong login/password"})
+		return
+	}
+	b := make([]byte, 24)
+	rand.Read(b)
+	sid := hex.EncodeToString(b)
+	sessMu.Lock()
+	sessions[sid] = in.Login
+	sessMu.Unlock()
+	http.SetCookie(w, &http.Cookie{Name: "sid", Value: sid, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	jsonOut(w, 200, map[string]string{"user": "Administrator", "company": "PT Herbatech Innopharma Industry"})
+}
+
+// ---- generic CRUD ----
+func modelOr404(w http.ResponseWriter, r *http.Request) *Model {
+	md := findModel(r.PathValue("model"))
+	if md == nil {
+		jsonOut(w, 404, map[string]string{"error": "unknown model"})
+	}
+	return md
+}
+
+func scanRows(rows *sql.Rows) []map[string]any {
+	cols, _ := rows.Columns()
+	out := []map[string]any{}
+	for rows.Next() {
+		vals := make([]any, len(cols))
+		ptr := make([]any, len(cols))
+		for i := range vals {
+			ptr[i] = &vals[i]
+		}
+		rows.Scan(ptr...)
+		row := map[string]any{}
+		for i, c := range cols {
+			if b, ok := vals[i].([]byte); ok {
+				row[c] = string(b)
+			} else {
+				row[c] = vals[i]
+			}
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func decorate(md *Model, rows []map[string]any) {
+	for _, f := range md.Fields {
+		if f.Type != "many2one" {
+			continue
+		}
+		rel := findModel(f.Relation)
+		if rel == nil {
+			continue
+		}
+		for _, row := range rows {
+			if id, ok := row[f.Name].(int64); ok {
+				var nm string
+				db.QueryRow("SELECT "+rel.NameField+" FROM "+table(rel.Name)+" WHERE id=?", id).Scan(&nm)
+				row[f.Name+"_name"] = nm
+			}
+		}
+	}
+}
+
+func list(w http.ResponseWriter, r *http.Request) {
+	md := modelOr404(w, r)
+	if md == nil {
+		return
+	}
+	q := "SELECT * FROM " + table(md.Name)
+	args := []any{}
+	conds := []string{}
+	if s := r.URL.Query().Get("q"); s != "" {
+		conds = append(conds, md.NameField+" LIKE ?")
+		args = append(args, "%"+s+"%")
+	}
+	// filters: f_<field>=a,b  ->  field IN (a,b); field must exist on the model
+	for k, v := range r.URL.Query() {
+		fn, ok := strings.CutPrefix(k, "f_")
+		if !ok || len(v) == 0 || (fn != "id" && !hasField(md, fn)) {
+			continue
+		}
+		parts := strings.Split(v[0], ",")
+		conds = append(conds, fn+" IN ("+strings.TrimRight(strings.Repeat("?,", len(parts)), ",")+")")
+		for _, p := range parts {
+			args = append(args, p)
+		}
+	}
+	if len(conds) > 0 {
+		q += " WHERE " + strings.Join(conds, " AND ")
+	}
+	q += " ORDER BY id DESC LIMIT 2000"
+	rows, err := db.Query(q, args...)
+	if err != nil {
+		jsonOut(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+	data := scanRows(rows)
+	decorate(md, data)
+	compute(md, data)
+	jsonOut(w, 200, data)
+}
+
+func get(w http.ResponseWriter, r *http.Request) {
+	md := modelOr404(w, r)
+	if md == nil {
+		return
+	}
+	rows, err := db.Query("SELECT * FROM "+table(md.Name)+" WHERE id=?", r.PathValue("id"))
+	if err != nil {
+		jsonOut(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+	data := scanRows(rows)
+	if len(data) == 0 {
+		jsonOut(w, 404, map[string]string{"error": "not found"})
+		return
+	}
+	decorate(md, data)
+	compute(md, data)
+	attachChildren(md, data[0])
+	jsonOut(w, 200, data[0])
+}
+
+func values(md *Model, in map[string]any) ([]string, []any) {
+	var names []string
+	var vals []any
+	for _, f := range md.Fields {
+		v, ok := in[f.Name]
+		if !ok || !f.stored() {
+			continue
+		}
+		if f.Type == "bool" {
+			if b, _ := v.(bool); b {
+				v = 1
+			} else {
+				v = 0
+			}
+		}
+		names = append(names, f.Name)
+		vals = append(vals, v)
+	}
+	return names, vals
+}
+
+func create(w http.ResponseWriter, r *http.Request) {
+	md := modelOr404(w, r)
+	if md == nil {
+		return
+	}
+	in := map[string]any{}
+	json.NewDecoder(r.Body).Decode(&in)
+	stripReadonly(md, in)
+	if err := defaults(md, in); err != nil {
+		jsonOut(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	names, vals := values(md, in)
+	if len(names) == 0 {
+		jsonOut(w, 400, map[string]string{"error": "no fields"})
+		return
+	}
+	ph := strings.TrimRight(strings.Repeat("?,", len(names)), ",")
+	res, err := db.Exec("INSERT INTO "+table(md.Name)+"("+strings.Join(names, ",")+") VALUES("+ph+")", vals...)
+	if err != nil {
+		jsonOut(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	id, _ := res.LastInsertId()
+	saveChildren(md, id, in)
+	logCreated(md, id)
+	jsonOut(w, 201, map[string]int64{"id": id})
+}
+
+func update(w http.ResponseWriter, r *http.Request) {
+	md := modelOr404(w, r)
+	if md == nil {
+		return
+	}
+	in := map[string]any{}
+	json.NewDecoder(r.Body).Decode(&in)
+	idn, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if locked(md, idn) {
+		jsonOut(w, 400, map[string]string{"error": "This document is locked in its current state"})
+		return
+	}
+	stripReadonly(md, in)
+	names, vals := values(md, in)
+	if len(names) == 0 {
+		saveChildren(md, idn, in)
+		jsonOut(w, 200, map[string]bool{"ok": true})
+		return
+	}
+	sets := make([]string, len(names))
+	for i, n := range names {
+		sets[i] = n + "=?"
+	}
+	vals = append(vals, r.PathValue("id"))
+	if _, err := db.Exec("UPDATE "+table(md.Name)+" SET "+strings.Join(sets, ",")+" WHERE id=?", vals...); err != nil {
+		jsonOut(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	saveChildren(md, idn, in)
+	jsonOut(w, 200, map[string]bool{"ok": true})
+}
+
+func remove(w http.ResponseWriter, r *http.Request) {
+	md := modelOr404(w, r)
+	if md == nil {
+		return
+	}
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	if locked(md, int64(id)) && stateOf(md, int64(id)) != "cancel" {
+		jsonOut(w, 400, map[string]string{"error": "Cancel this document before deleting it"})
+		return
+	}
+	for _, f := range md.Fields {
+		if f.Type == "one2many" {
+			db.Exec("DELETE FROM "+table(f.Relation)+" WHERE "+f.Inverse+"=?", id)
+		}
+	}
+	db.Exec("DELETE FROM "+table(md.Name)+" WHERE id=?", id)
+	jsonOut(w, 200, map[string]bool{"ok": true})
+}
+
+func main() {
+	var err error
+	db, err = sql.Open("sqlite", "erp.db")
+	if err != nil {
+		log.Fatal(err)
+	}
+	migrate()
+	seed()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/login", login)
+	mux.HandleFunc("GET /api/menus", auth(func(w http.ResponseWriter, r *http.Request) { jsonOut(w, 200, Menus) }))
+	mux.HandleFunc("GET /api/meta/{model}", auth(func(w http.ResponseWriter, r *http.Request) {
+		if md := modelOr404(w, r); md != nil {
+			jsonOut(w, 200, md)
+		}
+	}))
+	mux.HandleFunc("GET /api/models/{model}", auth(list))
+	mux.HandleFunc("GET /api/models/{model}/{id}", auth(get))
+	mux.HandleFunc("POST /api/models/{model}", auth(create))
+	mux.HandleFunc("PUT /api/models/{model}/{id}", auth(update))
+	mux.HandleFunc("DELETE /api/models/{model}/{id}", auth(remove))
+	mux.HandleFunc("POST /api/models/{model}/{id}/action/{name}", auth(runAction))
+	mux.HandleFunc("POST /api/models/{model}/action/{name}", auth(runCollectionAction))
+	mux.HandleFunc("GET /api/chatter/{model}/{id}", auth(chatterList))
+	mux.HandleFunc("POST /api/chatter/{model}/{id}", auth(chatterPost))
+	mux.HandleFunc("GET /api/smart/{model}/{id}", auth(smartButtons))
+	mux.HandleFunc("GET /api/report/{name}", auth(reportHandler))
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	fmt.Println("listening on :" + port)
+	log.Fatal(http.ListenAndServe(":"+port, mux))
+}

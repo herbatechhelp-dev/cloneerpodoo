@@ -1,0 +1,11 @@
+# build output & runtime data
+backend/erp.exe
+backend/erp.db
+backend/*.db
+frontend/node_modules/
+frontend/dist/
+*.log
+
+# local settings / secrets
+.claude/settings.local.json
+.env

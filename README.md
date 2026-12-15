@@ -1,0 +1,18 @@
+# Clone ERP Odoo (Go + Vue 3)
+
+Tiruan Odoo 19 (Sales, Purchase, Inventory, Manufacturing, Quality, Accounting) dengan backend Go dan frontend Vue 3 + TypeScript.
+
+## Menjalankan (dev)
+
+```powershell
+cd backend; go build -o erp.exe .; $env:PORT="8090"; .\erp.exe
+```
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+Buka http://localhost:5173 dan login `admin` / `admin` (hanya untuk dev; ganti lewat env `ADMIN_PASSWORD`).
+Database SQLite `backend/erp.db` dibuat dan diisi data contoh otomatis saat pertama jalan.
+
+Catatan: konfigurasi (akun, jurnal, gudang, operation type) mengikuti instance Odoo sumber; nomor rekening bank disamarkan.

@@ -1,0 +1,50 @@
+/* Odoo 19 dark theme palette (sampled from the live instance) */
+:root {
+  --bg: #1b1d26; --surface: #262a36; --border: #3c3e4b; --btn2: #3c3e4b; --btn2-hover: #4a4d5c;
+  --text: #e4e4e4; --text-strong: #fff; --muted: rgba(177, 179, 188, .76);
+  --primary: #6b3e66; --primary-hover: #7d4a77; --tab: #b972a6; --link: #02c7b5;
+  --arrow-cur: #17373b; --hover: #2f3341;
+  --success: #28a745; --info: #3b82c4; --warning: #e9b949; --danger: #d9534f;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; color: var(--text); background: var(--bg); font-size: 14px; line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+.link { color: var(--link); cursor: pointer; }
+button { font: inherit; cursor: pointer; }
+.btn { border: 1px solid transparent; background: var(--btn2); color: var(--text); padding: 4px 10px; border-radius: 4px; font-weight: 500; white-space: nowrap; }
+.btn:hover { background: var(--btn2-hover); }
+.btn.primary { background: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-hover); }
+.btn.outline { background: transparent; border-color: var(--primary); color: var(--tab); }
+.btn.icon { background: transparent; padding: 4px 8px; color: var(--text); }
+.btn.icon:hover { background: var(--hover); }
+input, select, textarea {
+  font: inherit; color: var(--text); background: transparent; border: 0; border-bottom: 1px solid transparent;
+  padding: 2px 4px; width: 100%; outline: none; border-radius: 0;
+}
+input:hover, select:hover, textarea:hover { border-bottom-color: var(--border); }
+input:focus, select:focus, textarea:focus { border-bottom-color: var(--tab); }
+input:disabled, select:disabled, textarea:disabled { color: var(--text); opacity: 1; }
+select option { background: var(--surface); color: var(--text); }
+input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.8); }
+.banner { background: #d9412b; color: #fff; text-align: center; font-size: 15px; height: 24px; line-height: 24px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: #5c5f6e; color: #fff; line-height: 18px; }
+.badge.success { background: var(--success); } .badge.info { background: var(--info); }
+.badge.warning { background: var(--warning); color: #1b1d26; } .badge.danger { background: var(--danger); }
+.badge.muted { background: var(--border); color: var(--text); }
+.dropdown { position: absolute; z-index: 30; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 24px #0008; padding: 4px 0; min-width: 180px; }
+.dropdown a, .dropdown .item { display: block; padding: 5px 20px; cursor: pointer; white-space: nowrap; color: var(--text); }
+.dropdown a:hover, .dropdown .item:hover { background: var(--hover); }
+.dropdown .header { padding: 6px 20px 2px; font-weight: 700; font-size: 13px; color: var(--text-strong); }
+.dropdown .sep { border-top: 1px solid var(--border); margin: 4px 0; }
+.cp { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); min-height: 60px; }
+.crumbs { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.crumbs .parent { color: var(--link); font-size: 13px; cursor: pointer; }
+.crumbs .current { font-size: 16px; color: var(--text-strong); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.crumbs .current.big { font-size: 18px; }
+.pager { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pager .btn { padding: 4px 10px; }
