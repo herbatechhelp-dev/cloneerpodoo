@@ -28,7 +28,15 @@ const asOf = () => new Date(date.value + 'T00:00:00').toLocaleDateString('en-US'
         <div class="sec"><span class="t link">Initial Balance</span><b>{{ fmtMoney(rep.initialTotal) }}</b></div>
         <div v-for="l in rep.initial" :key="'i' + l.account" class="row"><span>{{ l.account }}</span><span>{{ fmtMoney(l.value) }}</span></div>
         <div class="sec gap"><span class="t link">Inventory Loss</span><b>{{ fmtMoney(rep.inventoryLoss) }}</b></div>
+        <template v-if="rep.lossLines.length">
+          <div class="row head"><span /><span>Debit</span><span>Credit</span></div>
+          <div v-for="(l, i) in rep.lossLines" :key="'l' + i" class="row three"><span>{{ l.account }}</span><span>{{ l.debit ? fmtMoney(l.debit) : '' }}</span><span>{{ l.credit ? fmtMoney(l.credit) : '' }}</span></div>
+        </template>
         <div class="sec gap"><span class="t link">Cost of Production</span><b>{{ fmtMoney(rep.productionCost) }}</b></div>
+        <template v-if="rep.productionLines.length">
+          <div class="row head"><span /><span>Debit</span><span>Credit</span></div>
+          <div v-for="(l, i) in rep.productionLines" :key="'p' + i" class="row three"><span>{{ l.account }}</span><span>{{ l.debit ? fmtMoney(l.debit) : '' }}</span><span>{{ l.credit ? fmtMoney(l.credit) : '' }}</span></div>
+        </template>
         <div class="sec gap"><span class="t">Stock Variation</span><b>{{ fmtMoney(rep.variationTotal) }}</b></div>
         <template v-if="rep.variation.length">
           <div class="row head"><span /><span>Debit</span><span>Credit</span></div>

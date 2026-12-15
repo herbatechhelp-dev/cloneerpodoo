@@ -99,10 +99,11 @@ func scrapValidate(tx *sql.Tx, id int64, state string) error {
 	if c.valued {
 		val = stockOut(tx, product, qty, ref)
 	}
-	if _, err := insertRow(tx, findModel("stock.move"), map[string]any{
-		"raw_production_id": nil, "product_id": product, "name": ref, "lot_name": lot, "product_uom_qty": qty, "quantity": qty,
+	smID, err := insertRow(tx, findModel("stock.move"), map[string]any{
+		"product_id": product, "name": ref, "lot_name": lot, "product_uom_qty": qty, "quantity": qty,
 		"product_uom": productUom(tx, product), "location_id": src, "location_dest_id": dst, "state": "done", "price_unit": val / qty,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if c.valued && c.realTime {
@@ -114,10 +115,12 @@ func scrapValidate(tx *sql.Tx, id int64, state string) error {
 		v := valuation{}
 		v.add(c.account, label, 0, val)
 		v.add(acc, label, val, 0)
-		if err := v.book(tx, ref, 0); err != nil {
+		mid, err := v.bookID(tx, ref, 0)
+		if err != nil {
 			return err
 		}
+		tx.Exec("UPDATE stock_move SET account_move_id=? WHERE id=?", mid, smID)
 	}
-	_, err := tx.Exec("UPDATE stock_scrap SET state='done',date_done=?,origin=IFNULL(NULLIF(origin,''),?) WHERE id=?", now(), ref, id)
+	_, err = tx.Exec("UPDATE stock_scrap SET state='done',date_done=?,origin=IFNULL(NULLIF(origin,''),?) WHERE id=?", now(), ref, id)
 	return err
 }

@@ -28,7 +28,9 @@ type closingReport struct {
 	Initial        []closingLine `json:"initial"`
 	InitialTotal   float64       `json:"initialTotal"`
 	InventoryLoss  float64       `json:"inventoryLoss"`
+	LossLines      []closingLine `json:"lossLines"`
 	ProductionCost float64       `json:"productionCost"`
+	ProdLines      []closingLine `json:"productionLines"`
 	Variation      []closingLine `json:"variation"`
 	VariationTotal float64       `json:"variationTotal"`
 	Ending         []closingLine `json:"ending"`
@@ -107,8 +109,66 @@ func stockAccounts(x execer) []int64 {
 
 func closingRef(date string) string { return "Inventory Valuation - " + date }
 
+// pendingMove is a done stock move to/from an Inventory Loss or Production location that has
+// its own account (Loss Account / Cost of Production) and was not journaled yet.
+type pendingMove struct {
+	id, product, account int64
+	usage                string
+	value                float64 // > 0: stock went out to the location (expense)
+}
+
+func pendingMoves(x execer, date string) []pendingMove {
+	rows, err := db.Query(`SELECT m.id,m.product_id,IFNULL(m.quantity,0),m.price_unit,
+			s.usage,IFNULL(s.valuation_account_id,0),d.usage,IFNULL(d.valuation_account_id,0)
+		FROM stock_move m JOIN stock_location s ON s.id=m.location_id JOIN stock_location d ON d.id=m.location_dest_id
+		WHERE m.state='done' AND m.account_move_id IS NULL AND substr(m.create_date,1,10)<=?
+		  AND ((s.usage IN ('inventory','production') AND s.valuation_account_id IS NOT NULL)
+		    OR (d.usage IN ('inventory','production') AND d.valuation_account_id IS NOT NULL))`, date)
+	if err != nil {
+		return nil
+	}
+	type raw struct {
+		id, product int64
+		qty         float64
+		price       sql.NullFloat64
+		su, du      string
+		sacc, dacc  int64
+	}
+	var rs []raw
+	for rows.Next() {
+		var r raw
+		rows.Scan(&r.id, &r.product, &r.qty, &r.price, &r.su, &r.sacc, &r.du, &r.dacc)
+		rs = append(rs, r)
+	}
+	rows.Close()
+	var out []pendingMove
+	for _, r := range rs {
+		if !productCosting(x, r.product).valued {
+			continue
+		}
+		unit := r.price.Float64
+		if !r.price.Valid {
+			unit = unitCost(x, r.product)
+		}
+		v := round2(r.qty * unit)
+		if (r.du == "inventory" || r.du == "production") && r.dacc > 0 {
+			out = append(out, pendingMove{r.id, r.product, r.dacc, r.du, v})
+		} else {
+			out = append(out, pendingMove{r.id, r.product, r.sacc, r.su, -v})
+		}
+	}
+	return out
+}
+
 func buildClosing(x execer, date string) (closingReport, []jline) {
-	rep := closingReport{Date: date, Initial: []closingLine{}, Variation: []closingLine{}, Ending: []closingLine{}}
+	rep, jls, _ := buildClosingMoves(x, date)
+	return rep, jls
+}
+
+// buildClosingMoves also returns the pending loss/production moves the entry will settle.
+func buildClosingMoves(x execer, date string) (closingReport, []jline, []int64) {
+	rep := closingReport{Date: date, Initial: []closingLine{}, Variation: []closingLine{}, Ending: []closingLine{},
+		LossLines: []closingLine{}, ProdLines: []closingLine{}}
 	initial := accAmount{}
 	for _, acc := range stockAccounts(x) {
 		var bal sql.NullFloat64
@@ -159,13 +219,68 @@ func buildClosing(x execer, date string) (closingReport, []jline) {
 			cDebit[cp] += -diff
 		}
 	}
+	// Inventory Loss / Cost of Production: these moves are booked on the location's account
+	// instead of the variation account (Odoo 19: "keeps inventory adjustments out of the
+	// Variation account at closing").
+	var settled []int64
+	lossAcc, prodAcc := map[int64]float64{}, map[int64]float64{}
+	for _, m := range pendingMoves(x, date) {
+		cp := variationAccount(x, m.product)
+		if m.value > 0 { // stock out to the location: its account is debited instead of the variation
+			cDebit[cp] -= m.value
+		} else {
+			cCredit[cp] -= -m.value
+		}
+		if m.usage == "inventory" {
+			lossAcc[m.account] += m.value
+			rep.InventoryLoss += m.value
+		} else {
+			prodAcc[m.account] += m.value
+			rep.ProductionCost += m.value
+		}
+		settled = append(settled, m.id)
+	}
+	section := func(amounts map[int64]float64, lines *[]closingLine) {
+		for acc, v := range amounts {
+			v = round2(v)
+			if v > 0 {
+				*lines = append(*lines, closingLine{Account: accLabel(x, acc), Debit: v})
+				jls = append(jls, jline{acc, closingRef(date), v, 0})
+			} else if v < 0 {
+				*lines = append(*lines, closingLine{Account: accLabel(x, acc), Credit: -v})
+				jls = append(jls, jline{acc, closingRef(date), 0, -v})
+			}
+		}
+	}
+	section(lossAcc, &rep.LossLines)
+	section(prodAcc, &rep.ProdLines)
+	rep.InventoryLoss, rep.ProductionCost = round2(rep.InventoryLoss), round2(rep.ProductionCost)
+	// a counterpart reduced below zero flips side
+	for cp, v := range cDebit {
+		if v < 0 {
+			cCredit[cp] += -v
+			delete(cDebit, cp)
+		}
+	}
+	for cp, v := range cCredit {
+		if v < 0 {
+			cDebit[cp] += -v
+			delete(cCredit, cp)
+		}
+	}
 	// counterpart lines, debit and credit kept apart like the live report
 	for cp, v := range cDebit {
+		if round2(v) == 0 {
+			continue
+		}
 		rep.Variation = append(rep.Variation, closingLine{Account: accLabel(x, cp), Debit: round2(v)})
 		jls = append(jls, jline{cp, closingRef(date), round2(v), 0})
 		rep.VariationTotal += v
 	}
 	for cp, v := range cCredit {
+		if round2(v) == 0 {
+			continue
+		}
 		rep.Variation = append(rep.Variation, closingLine{Account: accLabel(x, cp), Credit: round2(v)})
 		jls = append(jls, jline{cp, closingRef(date), 0, round2(v)})
 		rep.VariationTotal += v
@@ -174,7 +289,7 @@ func buildClosing(x execer, date string) (closingReport, []jline) {
 	var posted string
 	x.QueryRow("SELECT name FROM account_move WHERE ref=? AND state='posted' ORDER BY id DESC LIMIT 1", closingRef(date)).Scan(&posted)
 	rep.Posted = posted
-	return rep, jls
+	return rep, jls, settled
 }
 
 func closingDate(r *http.Request) string {
@@ -197,7 +312,7 @@ func postClosing(date string) (string, error) {
 		return "", err
 	}
 	defer tx.Rollback()
-	_, jls := buildClosing(tx, date)
+	_, jls, settled := buildClosingMoves(tx, date)
 	if len(jls) == 0 {
 		return "", errors.New("the inventory valuation already matches the accounting: nothing to post")
 	}
@@ -217,6 +332,9 @@ func postClosing(date string) (string, error) {
 	if err := writeLines(tx, mid, journalStock, date, 0, jls, "posted"); err != nil {
 		return "", err
 	}
+	// the closing settles every not-yet-journaled stock move up to its date
+	_ = settled
+	tx.Exec("UPDATE stock_move SET account_move_id=? WHERE account_move_id IS NULL AND state='done' AND substr(create_date,1,10)<=?", mid, date)
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}

@@ -188,7 +188,7 @@ func moProduce(tx *sql.Tx, id int64, state string) error {
 		addQuant(tx, m.product, src, m.lot, -m.qty)
 		tx.Exec("UPDATE stock_move SET quantity=?,state='done' WHERE id=?", m.qty, m.id)
 	}
-	insertRow(tx, findModel("stock.move"), map[string]any{
+	finMove, _ := insertRow(tx, findModel("stock.move"), map[string]any{
 		"product_id": product, "name": name, "lot_name": lot, "product_uom_qty": qty, "quantity": qty,
 		"product_uom": productUom(tx, product), "location_id": locProd, "location_dest_id": dst, "state": "done",
 	})
@@ -197,8 +197,15 @@ func moProduce(tx *sql.Tx, id int64, state string) error {
 	for i, m := range moves {
 		vm[i] = valuedMove{m.product, m.qty}
 	}
-	if err := valueProduction(tx, name, vm, product, qty); err != nil {
+	compEntry, finEntry, err := valueProduction(tx, name, vm, product, qty)
+	if err != nil {
 		return err
+	}
+	if compEntry > 0 {
+		tx.Exec("UPDATE stock_move SET account_move_id=? WHERE raw_production_id=? AND state='done'", compEntry, id)
+	}
+	if finEntry > 0 {
+		tx.Exec("UPDATE stock_move SET account_move_id=?,price_unit=? WHERE id=?", finEntry, unitCost(tx, product), finMove)
 	}
 	if lot != "" {
 		var n int

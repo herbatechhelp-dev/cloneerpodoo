@@ -153,13 +153,19 @@ func productName(x execer, product int64) string {
 }
 
 func (v valuation) book(tx *sql.Tx, ref string, partner int64) error {
+	_, err := v.bookID(tx, ref, partner)
+	return err
+}
+
+// bookID books the entry and returns its id (0 when there was nothing to book).
+func (v valuation) bookID(tx *sql.Tx, ref string, partner int64) (int64, error) {
 	jls := []jline(v)
 	var total float64
 	for _, l := range jls {
 		total += l.debit
 	}
 	if len(jls) == 0 {
-		return nil
+		return 0, nil
 	}
 	date := time.Now().Format("2006-01-02")
 	prefix, pad := journalSeq(tx, journalStock, false)
@@ -172,9 +178,9 @@ func (v valuation) book(tx *sql.Tx, ref string, partner int64) error {
 	}
 	mid, err := insertRow(tx, findModel("account.move"), move)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return writeLines(tx, mid, journalStock, date, partner, jls, "posted")
+	return mid, writeLines(tx, mid, journalStock, date, partner, jls, "posted")
 }
 
 type valuedMove struct {
@@ -190,7 +196,8 @@ type valuedMove struct {
 //	stock <-> inventory adjustment: Dr/Cr Penyesuaian Persediaan
 //
 // Internal moves are not valued; entries are booked only for automated categories.
-func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []valuedMove) error {
+// moveID, when given, is the stock move the entry belongs to (moves outside a transfer).
+func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []valuedMove, moveID ...int64) error {
 	_, su := locInfo(tx, src)
 	_, du := locInfo(tx, dst)
 	if su == du || (su == "internal" && du == "internal") {
@@ -243,8 +250,15 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 			v.add(c.account, label, 0, val)
 			v.add(interim, label, val, 0)
 		}
-		if err := v.book(tx, label, partner); err != nil {
+		mid, err := v.bookID(tx, label, partner)
+		if err != nil {
 			return err
+		}
+		// link the stock move to its entry, so the periodic closing does not count it again
+		if len(moveID) > 0 {
+			tx.Exec("UPDATE stock_move SET account_move_id=? WHERE id=?", mid, moveID[0])
+		} else {
+			tx.Exec("UPDATE stock_move SET account_move_id=? WHERE picking_id=(SELECT id FROM stock_picking WHERE name=?) AND product_id=?", mid, ref, m.product)
 		}
 	}
 	return nil
@@ -254,7 +268,9 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 //
 //	components:       Cr component stock account / Dr Interim Stock
 //	finished product: Dr finished stock account  / Cr Interim Stock (at the components' cost)
-func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product int64, qty float64) error {
+//
+// It returns the ids of the components entry and of the finished product entry.
+func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product int64, qty float64) (int64, int64, error) {
 	interim := accID(tx, accInterim)
 	comp := valuation{}
 	var cost float64
@@ -271,12 +287,13 @@ func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product in
 			comp.add(interim, label, val, 0)
 		}
 	}
-	if err := comp.book(tx, ref, 0); err != nil {
-		return err
+	compID, err := comp.bookID(tx, ref, 0)
+	if err != nil {
+		return 0, 0, err
 	}
 	fc := productCosting(tx, product)
 	if !fc.valued || qty <= 0 {
-		return nil
+		return compID, 0, nil
 	}
 	price := unitCost(tx, product)
 	if cost > 0 {
@@ -289,7 +306,8 @@ func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product in
 		fin.add(interim, label, 0, val)
 		fin.add(fc.account, label, val, 0)
 	}
-	return fin.book(tx, ref, 0)
+	finID, err := fin.bookID(tx, ref, 0)
+	return compID, finID, err
 }
 
 // companyValuation returns the company's inventory valuation mode: periodic or real_time.
@@ -434,15 +452,16 @@ func quantApply(tx *sql.Tx, id int64, _ string) error {
 				tx.Exec("INSERT INTO stock_lot(name,product_id,x_status_qc,create_date) VALUES(?,?,'karantina',?)", lot, product, now())
 			}
 		}
-		if _, err := insertRow(tx, findModel("stock.move"), map[string]any{
+		smID, err := insertRow(tx, findModel("stock.move"), map[string]any{
 			"product_id": product, "name": "Product Quantity Updated", "lot_name": lot, "product_uom_qty": math.Abs(diff),
 			"quantity": math.Abs(diff), "product_uom": productUom(tx, product), "location_id": src, "location_dest_id": dst,
 			"state": "done", "price_unit": unitCost(tx, product),
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
 		tx.Exec("UPDATE stock_quant SET quantity=? WHERE id=?", counted.Float64, id)
-		if err := valuePicking(tx, "Product Quantity Updated - "+pname, 0, src, dst, []valuedMove{{product, math.Abs(diff)}}); err != nil {
+		if err := valuePicking(tx, "Product Quantity Updated - "+pname, 0, src, dst, []valuedMove{{product, math.Abs(diff)}}, smID); err != nil {
 			return err
 		}
 	}

@@ -42,6 +42,7 @@ export const api = {
   chatter: (m: string, id: string | number) => req<Row[]>('GET', `/api/chatter/${m}/${id}`),
   post: (m: string, id: string | number, body: string, kind: 'message' | 'note') => req('POST', `/api/chatter/${m}/${id}`, { body, kind }),
   stockClosing: (date: string) => req<{ date: string; initial: { account: string; value: number }[]; initialTotal: number; inventoryLoss: number; productionCost: number;
+    lossLines: { account: string; debit?: number; credit?: number }[]; productionLines: { account: string; debit?: number; credit?: number }[];
     variation: { account: string; debit?: number; credit?: number }[]; variationTotal: number; ending: { account: string; value: number }[]; endingTotal: number; posted?: string }>('GET', `/api/stock-closing?date=${date}`),
   postStockClosing: (date: string) => req<{ entry: string }>('POST', '/api/stock-closing', { date }),
   collectionAction: (m: string, name: string) => req<{ ok: boolean }>('POST', `/api/models/${m}/action/${name}`),

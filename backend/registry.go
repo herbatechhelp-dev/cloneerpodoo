@@ -377,6 +377,7 @@ var Models = []Model{
 			fl("quantity", "Quantity").L(),
 			m2o("product_uom", "Unit", "uom.uom").L().R(),
 			fl("price_unit", "Unit Value").R(),
+			m2o("account_move_id", "Journal Entry", "account.move").R(),
 			m2o("location_id", "From", "stock.location").R(),
 			m2o("location_dest_id", "To", "stock.location").R(),
 			sel("state", "Status", "draft", "New", "assigned", "Available", "done", "Done", "cancel", "Cancelled").R(),
