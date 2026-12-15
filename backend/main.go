@@ -194,14 +194,27 @@ func list(w http.ResponseWriter, r *http.Request) {
 	// filters: f_<field>=a,b  ->  field IN (a,b); field must exist on the model
 	for k, v := range r.URL.Query() {
 		fn, ok := strings.CutPrefix(k, "f_")
+		fn, neg := strings.CutSuffix(fn, "!") // f_<field>!=a,b -> NOT IN; f_<field>!= -> is set
 		if !ok || len(v) == 0 || (fn != "id" && !hasField(md, fn)) {
 			continue
 		}
+		if neg && v[0] == "" {
+			conds = append(conds, "IFNULL("+fn+",'')<>''")
+			continue
+		}
 		parts := strings.Split(v[0], ",")
-		conds = append(conds, fn+" IN ("+strings.TrimRight(strings.Repeat("?,", len(parts)), ",")+")")
+		op := " IN ("
+		if neg {
+			op = " NOT IN ("
+		}
+		conds = append(conds, fn+op+strings.TrimRight(strings.Repeat("?,", len(parts)), ",")+")")
 		for _, p := range parts {
 			args = append(args, p)
 		}
+	}
+	// archived records are hidden unless asked for (Odoo's active_test)
+	if hasField(md, "active") && r.URL.Query().Get("f_active") == "" {
+		conds = append(conds, "IFNULL(active,1)=1")
 	}
 	if len(conds) > 0 {
 		q += " WHERE " + strings.Join(conds, " AND ")
@@ -306,7 +319,8 @@ func create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	saveChildren(md, id, in)
-	logCreated(md, id)
+	runWriteHook(md, id, nil, in)
+	logCreated(md, id, envOf(r).Name)
 	jsonOut(w, 201, map[string]int64{"id": id})
 }
 
@@ -331,6 +345,7 @@ func update(w http.ResponseWriter, r *http.Request) {
 	}
 	stripReadonly(md, in)
 	passwordInput(md, in)
+	before := snapshot(md, idn)
 	names, vals := values(md, in)
 	if len(names) == 0 {
 		saveChildren(md, idn, in)
@@ -347,6 +362,7 @@ func update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	saveChildren(md, idn, in)
+	runWriteHook(md, idn, before, in)
 	jsonOut(w, 200, map[string]bool{"ok": true})
 }
 

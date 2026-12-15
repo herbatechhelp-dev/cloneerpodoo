@@ -14,7 +14,7 @@ var singular = map[string]string{
 	"purchase.order": "Purchase Order", "stock.picking": "Transfer", "stock.lot": "Lot/Batch",
 	"mrp.bom": "Bill of Materials", "mrp.production": "Manufacturing Order",
 	"quality.check": "Quality Check", "quality.alert": "Quality Alert", "quality.point": "Control Point",
-	"account.move": "Journal Entry", "account.payment": "Payment", "stock.scrap": "Scrap Order",
+	"account.move": "Journal Entry", "account.payment": "Payment", "stock.scrap": "Scrap Order", "crm.lead": "Opportunity",
 }
 
 func init() {
@@ -33,17 +33,25 @@ func init() {
 	})
 }
 
+// logMessage posts as OdooBot (scheduled/automatic postings); logMessageAs as the acting user.
 func logMessage(x execer, model string, id int64, kind, body, oldV, newV string) {
-	x.Exec(`INSERT INTO mail_message(res_model,res_id,author,body,kind,old_value,new_value,date) VALUES(?,?,?,?,?,?,?,?)`,
-		model, id, "Administrator", body, kind, oldV, newV, time.Now().Format(time.RFC3339))
+	logMessageAs(x, "OdooBot", model, id, kind, body, oldV, newV)
 }
 
-func logCreated(md *Model, id int64) {
+func logMessageAs(x execer, author, model string, id int64, kind, body, oldV, newV string) {
+	if author == "" {
+		author = "OdooBot"
+	}
+	x.Exec(`INSERT INTO mail_message(res_model,res_id,author,body,kind,old_value,new_value,date) VALUES(?,?,?,?,?,?,?,?)`,
+		model, id, author, body, kind, oldV, newV, time.Now().Format(time.RFC3339))
+}
+
+func logCreated(md *Model, id int64, author string) {
 	name := singular[md.Name]
 	if name == "" {
 		name = "Record"
 	}
-	logMessage(db, md.Name, id, "tracking", name+" created", "", "")
+	logMessageAs(db, author, md.Name, id, "tracking", name+" created", "", "")
 }
 
 func stateLabel(md *Model, v string) string {
@@ -78,7 +86,7 @@ func chatterPost(w http.ResponseWriter, r *http.Request) {
 		in.Kind = "message"
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	logMessage(db, r.PathValue("model"), id, in.Kind, in.Body, "", "")
+	logMessageAs(db, envOf(r).Name, r.PathValue("model"), id, in.Kind, in.Body, "", "")
 	jsonOut(w, 201, map[string]bool{"ok": true})
 }
 
@@ -128,6 +136,9 @@ func smartButtons(w http.ResponseWriter, r *http.Request) {
 		if inv != "" {
 			out = append(out, smart{"Invoice", "✎", 1, "account.move", "id=" + inv})
 		}
+	case "crm.lead":
+		out = append(out, smart{"Quotations", "✎", count("SELECT COUNT(*) FROM sale_order WHERE opportunity_id=? AND state IN ('draft','sent')", id), "sale.order", "opportunity_id=" + id},
+			smart{"Orders", "📈", count("SELECT COUNT(*) FROM sale_order WHERE opportunity_id=? AND state='sale'", id), "sale.order", "opportunity_id=" + id})
 	case "res.partner":
 		out = append(out, smart{"Sales", "📈", count("SELECT COUNT(*) FROM sale_order WHERE partner_id=?", id), "sale.order", "partner_id=" + id},
 			smart{"Purchases", "💳", count("SELECT COUNT(*) FROM purchase_order WHERE partner_id=?", id), "purchase.order", "partner_id=" + id})

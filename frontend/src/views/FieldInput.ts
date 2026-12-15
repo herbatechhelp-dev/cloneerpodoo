@@ -12,6 +12,18 @@ export default defineComponent({
       const set = (v: unknown) => { rec[f.name] = v }
       if (f.type === 'many2one' && ro) return h('a', { class: 'link ro', onClick: () => ctx.openRel(f) }, rec[f.name + '_name'] ?? '')
       if (f.widget === 'badge' && ro) return h('span', { class: ['badge', badge(rec[f.name])] }, display(f, rec))
+      if (f.widget === 'priority3') { // Odoo priority widget: click a star to set, click it again to clear
+        const cur = Number(rec[f.name]) || 0
+        return h('span', { class: 'stars3' }, [1, 2, 3].map((n) => h('span', {
+          class: ['st', { on: n <= cur, ro }], title: f.options?.[n]?.label,
+          onClick: () => { if (!ro) set(String(cur === n ? 0 : n)) },
+        }, n <= cur ? '★' : '☆')))
+      }
+      if (f.widget === 'tags') {
+        const tags = String(rec[f.name] ?? '').split(',').map((t) => t.trim()).filter(Boolean)
+        if (ro) return h('span', { class: 'tags' }, tags.map((t) => h('span', { class: 'tag c' + (t.length % 8) }, t)))
+        return h('input', { type: 'text', value: rec[f.name] ?? '', placeholder: 'Tags, separated by commas', onInput: (e: any) => set(e.target.value) })
+      }
       if (f.widget === 'password') {
         if (ro) return h('span', { class: 'ro' }, '••••••••')
         return h('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Leave empty to keep the current password', value: rec[f.name] ?? '', onInput: (e: any) => set(e.target.value) })

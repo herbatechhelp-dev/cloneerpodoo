@@ -915,7 +915,7 @@ func visibleMenus(e *Env, ms []Menu) []Menu {
 		if m.Model != "" && !e.canAccess(m.Model, "read") {
 			continue
 		}
-		if m.View != "" && viewModel[m.View] != "" && !e.canAccess(viewModel[m.View], "read") {
+		if v, _, _ := strings.Cut(m.View, "?"); m.View != "" && viewModel[v] != "" && !e.canAccess(viewModel[v], "read") {
 			continue
 		}
 		kids := visibleMenus(e, m.Children)
@@ -1095,6 +1095,13 @@ func ownerDefaults(md *Model, in map[string]any, e *Env) {
 	case "sale.order", "purchase.order":
 		if empty(in["user_id"]) {
 			in["user_id"] = e.UID
+		}
+	case "crm.lead":
+		if empty(in["user_id"]) {
+			in["user_id"] = e.UID
+		}
+		if empty(in["team_id"]) {
+			in["team_id"] = 1
 		}
 	case "account.move":
 		if empty(in["invoice_user_id"]) {

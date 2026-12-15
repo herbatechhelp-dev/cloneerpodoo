@@ -31,8 +31,9 @@ export function display(f: Field, r: Row): string {
   switch (f.type) {
     case 'bool': return v ? '✓' : ''
     case 'many2one': return r[f.name + '_name'] ?? ''
-    case 'select': return f.options?.find((o) => o.value === v)?.label ?? (v ?? '')
-    case 'float': return v == null ? '' : isMoney(f) ? fmtMoney(v) : fmtNum(v)
+    case 'select': if (f.widget === 'priority3') return '★'.repeat(Number(v) || 0) + '☆'.repeat(3 - (Number(v) || 0))
+      return f.options?.find((o) => o.value === v)?.label ?? (v ?? '')
+    case 'float': return v == null ? '' : isMoney(f) || f.widget === 'monetary' ? fmtMoney(v) : f.widget === 'percent' ? `${fmtNum(v)} %` : fmtNum(v)
     case 'date': return fmtDate(v)
     case 'datetime': return fmtDateTime(v)
     default: return v ?? ''
@@ -45,6 +46,7 @@ const BADGE: Record<string, string> = {
   assigned: 'info', confirmed: 'info', sent: 'info',
   progress: 'warning', pending: 'warning', new: 'warning', none: 'muted',
   cancel: 'muted', rejected: 'danger', fail: 'danger',
+  won: 'success', lost: 'danger', planned: 'success', today: 'warning', overdue: 'danger',
   karantina: 'warning', release: 'success', reject: 'danger', solved: 'success', confirmed_alert: 'info',
 }
 export const badge = (v: string) => BADGE[v] ?? ''

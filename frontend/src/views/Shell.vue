@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { menuLink, state } from '../store'
+import { computed, ref, watchEffect } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { flatMenus, menuLink, state } from '../store'
 import type { Menu } from '../api'
 import CommandPalette from './CommandPalette.vue'
 import UserMenu from './UserMenu.vue'
 
-const route = useRoute()
+const route = useRoute(), router = useRouter()
+// opening an app goes to its first menu with an action, like Odoo's app default action
+watchEffect(() => {
+  if (route.path.replace(/\/$/, '') !== `/a/${encodeURIComponent(String(route.params.app))}` && route.path !== `/a/${route.params.app}`) return
+  const first = flatMenus().find((h) => h.app.name === route.params.app && !h.item.res)
+  if (first) router.replace(first.to)
+})
 const app = computed(() => state.menus.find((a) => a.name === route.params.app))
 const open = ref('')
 const palette = ref<InstanceType<typeof CommandPalette>>()

@@ -36,8 +36,9 @@ type Button struct {
 	Label   string   `json:"label"`
 	States  []string `json:"states"` // visible when stateField is one of these
 	Primary bool     `json:"primary,omitempty"`
-	If      string   `json:"if,omitempty"` // extra visibility condition "field=value"
-	Groups  []int    `json:"-"`            // only users in one of these groups see/run it
+	If      string   `json:"if,omitempty"`     // extra visibility condition "field=value"
+	Groups  []int    `json:"-"`                // only users in one of these groups see/run it
+	Wizard  string   `json:"wizard,omitempty"` // model whose fields are asked in a dialog before running
 }
 
 type Model struct {
@@ -54,6 +55,8 @@ type Model struct {
 	Readonly    bool     `json:"readonly,omitempty"`    // generated records: no create, edit or delete from the UI
 	RowButtons  []Button `json:"rowButtons,omitempty"`  // list: buttons on each row
 	ListButtons []Button `json:"listButtons,omitempty"` // list: buttons acting on the whole list
+	Stage       string   `json:"stage,omitempty"`       // many2one shown as a clickable status bar (crm stage_id)
+	Ribbon      string   `json:"ribbon,omitempty"`      // select field shown as a ribbon when not on its first value
 	Fields      []Field  `json:"fields"`
 }
 
@@ -229,6 +232,7 @@ var Models = []Model{
 			sel("picking_policy", "Shipping Policy", "direct", "As soon as possible", "one", "When all products are ready").P("Other Info"),
 			dt("commitment_date", "Delivery Date").P("Other Info"),
 			ch("origin", "Source Document").P("Other Info"),
+			m2o("opportunity_id", "Opportunity", "crm.lead").P("Other Info"),
 			fl("amount_untaxed", "Untaxed Amount").R(),
 			fl("amount_tax", "Taxes").R(),
 			fl("amount_total", "Total").L().R(),

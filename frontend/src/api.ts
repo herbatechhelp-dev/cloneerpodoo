@@ -4,12 +4,13 @@ export interface Field {
   options?: Option[]; required?: boolean; inList?: boolean; inverse?: string; readonly?: boolean; computed?: boolean; priceFrom?: string
   page?: string; widget?: string; columns?: string[]; right?: boolean; listOnly?: boolean; if?: string; default?: string; section?: string
 }
-export interface Button { name: string; label: string; states: string[]; primary?: boolean; if?: string }
+export interface Button { name: string; label: string; states: string[]; primary?: boolean; if?: string; wizard?: string }
 export interface ModelMeta {
   name: string; label: string; nameField: string; fields: Field[]
   stateField?: string; steps?: string[]; lockStates?: string[]; buttons?: Button[]; subtotal?: [string, string]; clickable?: boolean
   readonly?: boolean; inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
   access?: { read: boolean; write: boolean; create: boolean; unlink: boolean }
+  stage?: string; ribbon?: string
 }
 export interface Menu { name: string; model?: string; filter?: string; view?: string; res?: string; icon?: string; color?: string; children?: Menu[] }
 export interface Session { uid: number; user: string; company: string; isAdmin: boolean; isPortal: boolean; debug: boolean; canDebug: boolean }
@@ -39,7 +40,7 @@ export const api = {
     const extra = fs.map((f) => { const i = f.indexOf('='); return `&f_${f.slice(0, i)}=${encodeURIComponent(f.slice(i + 1))}` }).join('')
     return req<Row[]>('GET', `/api/models/${m}?q=${encodeURIComponent(q)}${extra}`)
   },
-  action: (m: string, id: string | number, name: string) => req<{ ok: boolean; open?: { model: string; id: number } }>('POST', `/api/models/${m}/${id}/action/${name}`),
+  action: (m: string, id: string | number, name: string, body?: Row) => req<{ ok: boolean; open?: { model: string; id: number } }>('POST', `/api/models/${m}/${id}/action/${name}`, body),
   report: (name: string, from: string, to: string) => req<{ title: string; columns: string[]; rows: { label: string; values: number[]; level: number; bold?: boolean; link?: string }[] }>('GET', `/api/report/${name}?date_from=${from}&date_to=${to}`),
   get: (m: string, id: string | number) => req<Row>('GET', `/api/models/${m}/${id}`),
   create: (m: string, v: Row) => req<{ id: number }>('POST', `/api/models/${m}`, v),

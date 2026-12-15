@@ -21,9 +21,11 @@ type Facet = { label: string; filter: string }
 const facets = ref<Facet[]>([])
 
 function filterLabel(f: string) {
-  const [k, v] = f.split('=')
+  const [k0, v] = f.split('=')
+  const neg = k0.endsWith('!'), k = neg ? k0.slice(0, -1) : k0
   const fld = meta.value?.fields.find((x) => x.name === k)
   if (!fld) return f
+  if (neg) return v ? `${fld.label} is not ${v}` : `${fld.label} is set`
   if (fld.type === 'many2one') return title || v
   const vals = v.split(',').map((x) => fld.options?.find((o) => o.value === x)?.label ?? x)
   return vals.join(' or ')

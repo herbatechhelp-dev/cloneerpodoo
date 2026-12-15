@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -200,6 +201,12 @@ func compute(md *Model, rows []map[string]any) {
 	for _, row := range rows {
 		row["display_name"] = row[md.NameField]
 		switch md.Name {
+		case "crm.lead":
+			computeLead(row)
+		case "crm.lost.reason":
+			var n int
+			db.QueryRow("SELECT COUNT(*) FROM crm_lead WHERE lost_reason_id=?", row["id"]).Scan(&n)
+			row["leads_count"] = fmt.Sprint(n)
 		case "res.users":
 			computeUser(row)
 		case "res.groups":
@@ -414,6 +421,12 @@ func runAction(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PathValue("name")
 	fn := actions[md.Name][name]
+	if wf := wizardActions[md.Name][name]; wf != nil { // button opening a wizard: values come in the body
+		vals := map[string]any{}
+		json.NewDecoder(r.Body).Decode(&vals)
+		vals["_author"] = envOf(r).Name
+		fn = func(tx *sql.Tx, id int64, state string) error { return wf(tx, id, state, vals) }
+	}
 	if target, ok := strings.CutPrefix(name, "to_"); ok && md.Clickable {
 		fn = func(tx *sql.Tx, id int64, _ string) error {
 			if !slices.Contains(md.Steps, target) {
@@ -461,12 +474,12 @@ func runAction(w http.ResponseWriter, r *http.Request) {
 	}
 	tx.Commit()
 	if open.model != "" {
-		logCreated(findModel(open.model), open.id)
+		logCreated(findModel(open.model), open.id, envOf(r).Name)
 		jsonOut(w, 200, map[string]any{"ok": true, "open": map[string]any{"model": open.model, "id": open.id}})
 		return
 	}
 	if next := stateOf(md, id); next != state.String {
-		logMessage(db, md.Name, id, "tracking", "", stateLabel(md, state.String), stateLabel(md, next))
+		logMessageAs(db, envOf(r).Name, md.Name, id, "tracking", "", stateLabel(md, state.String), stateLabel(md, next))
 	}
 	jsonOut(w, 200, map[string]bool{"ok": true})
 }

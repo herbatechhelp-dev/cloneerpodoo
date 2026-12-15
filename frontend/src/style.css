@@ -75,3 +75,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.8); }
 .empty-state code { color: var(--tab); background: var(--surface2); padding: 1px 6px; border-radius: 4px; }
 .toast { position: fixed; right: 18px; bottom: 18px; z-index: 90; background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--danger);
   padding: 10px 14px; border-radius: 6px; box-shadow: var(--shadow); max-width: 420px; animation: pop .15s; }
+/* priority stars & tags (Odoo widgets) */
+.stars3 { display: inline-flex; gap: 1px; } .stars3 .st { cursor: pointer; color: var(--muted); font-size: 17px; line-height: 1; }
+.stars3 .st.on { color: #f3cc00; } .stars3 .st.ro { cursor: default; }
+.tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #2a2a33; color: #e6e6ea; white-space: nowrap; }
+.tag.c0 { background: #3b2a4a; } .tag.c1 { background: #4a2a2a; } .tag.c2 { background: #4a3a1e; } .tag.c3 { background: #2e3e1e; }
+.tag.c4 { background: #1e3a46; } .tag.c5 { background: #1e2e4a; } .tag.c6 { background: #46243a; } .tag.c7 { background: #2a3f3a; }

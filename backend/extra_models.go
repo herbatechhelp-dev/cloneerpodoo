@@ -150,7 +150,7 @@ func init() {
 		"res.bank 1:r--- 9:rwcu 28:rwcu", "res.partner.bank 1:r--- 9:rwcu 28:rwcu",
 		"res.lang 0:r--- 4:rwcu",
 		"account.fiscal.position 1:r--- 28:rwcu", "account.incoterms 1:r--- 28:rwcu",
-		"product.tag 1:r--- 101:rwcu", "crm.tag 21:r--- 23:rwcu", "product.attribute 1:r--- 101:rwcu",
+		"product.tag 1:r--- 101:rwcu", "crm.tag 1:---- 21:rwc- 23:rwcu", "product.attribute 1:r--- 101:rwcu",
 		"mail.activity.type 1:r--- 4:rwcu", "stock.route 1:r--- 67:rwcu",
 		"calendar.event 1:rwcu", "project.project 51:r--- 52:rwcu", "project.task 1:rwcu", "knowledge.article 1:rwcu",
 		"hr.department 1:r--- 39:rwcu", "hr.job 1:r--- 39:rwcu", "hr.employee 1:r--- 39:rwcu",

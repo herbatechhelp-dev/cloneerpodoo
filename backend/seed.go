@@ -32,6 +32,7 @@ func seed() {
 	if tx, err := db.Begin(); err == nil {
 		seedSecurity(tx)
 		seedExtra(tx)
+		seedCRM(tx)
 		if err := tx.Commit(); err != nil {
 			log.Fatal(err)
 		}

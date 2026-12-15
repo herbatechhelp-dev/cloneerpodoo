@@ -5,6 +5,7 @@ import { api, type Field, type ModelMeta, type Row } from '../api'
 import { badge, display, fmtMoney } from '../format'
 import Chatter from './Chatter.vue'
 import FieldInput from './FieldInput'
+import WizardDialog from './WizardDialog.vue'
 
 const route = useRoute(), router = useRouter()
 const app = route.params.app as string
@@ -57,7 +58,21 @@ const editable = computed(() => canWrite.value && !meta.value?.lockStates?.inclu
 const stateLabel = (s: string) => meta.value?.fields.find((f) => f.name === sf.value)?.options?.find((o) => o.value === s)?.label ?? s
 const cond = (c?: string) => { if (!c) return true; const [k, v] = c.split('='); return String(rec.value[k]) === v }
 const buttons = computed(() => (isNew ? [] : meta.value?.buttons?.filter((b) => b.states.includes(state.value) && cond(b.if)) ?? []))
-const steps = computed(() => { const s = meta.value?.steps ?? []; return state.value && !s.includes(state.value) ? [...s, state.value] : s })
+const steps = computed(() => { if (meta.value?.stage) return []; const s = meta.value?.steps ?? []; return state.value && !s.includes(state.value) ? [...s, state.value] : s })
+// many2one stage status bar (crm stage_id): stages in sequence order, clicking one saves the record
+const stageF = computed(() => meta.value?.fields.find((f) => f.name === meta.value?.stage))
+const stages = computed(() => [...(rel.value[stageF.value?.relation ?? ''] ?? [])].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0) || a.id - b.id))
+async function setStage(sid: number) {
+  if (!editable.value || isNew || rec.value[meta.value!.stage!] === sid) return
+  rec.value[meta.value!.stage!] = sid
+  await save()
+}
+const ribbon = computed(() => {
+  const f = meta.value?.fields.find((x) => x.name === meta.value?.ribbon)
+  const v = f ? rec.value[f.name] : ''
+  if (!f || !v || v === f.options?.[0]?.value) return null
+  return { cls: v, label: (f.options?.find((o) => o.value === v)?.label ?? v).toUpperCase() }
+})
 
 // Layout like Odoo: priority star + title, two field groups, then a notebook of pages.
 const nameF = computed(() => meta.value?.fields.find((f) => f.name === meta.value?.nameField))
@@ -160,11 +175,15 @@ async function save() {
   } catch (e: any) { show(e.message, true); return false }
 }
 async function discard() { if (isNew) router.back(); else { await reload(); show('') } }
-async function act(name: string) {
+const wizard = ref<{ name: string; model: string; title: string } | null>(null)
+async function act(name: string, body?: Row) {
   if (isNew) return
   if (dirty.value && editable.value && !(await save())) return // Odoo saves before running a button
+  const b = meta.value?.buttons?.find((x) => x.name === name)
+  if (b?.wizard && !body) { wizard.value = { name, model: b.wizard, title: b.label }; return }
+  wizard.value = null
   try {
-    const r = await api.action(model, id, name)
+    const r = await api.action(model, id, name, body)
     if (r.open) { router.push({ path: `/a/${app}/m/${r.open.model}/${r.open.id}` }); return }
     await reload(); show('')
   } catch (e: any) { show(e.message, true); await reload() }
@@ -199,6 +218,7 @@ provide('form', { rec, editable, rel, openRel })
 
 <template>
   <div v-if="meta" class="fv" @click="gear = false">
+    <WizardDialog v-if="wizard" :wizard="wizard.model" :title="wizard.title" @close="wizard = null" @confirm="(v) => act(wizard!.name, v)" />
     <div class="cp">
       <button v-if="!meta.readonly && meta.access?.create !== false" class="btn outline" @click="router.push({ path: `/a/${app}/m/${model}/new`, query: { t: listTitle } })">New</button>
       <div class="crumbs">
@@ -229,14 +249,18 @@ provide('form', { rec, editable, rel, openRel })
       <div class="formcol">
         <div v-if="msg" class="alert" :class="{ err }">{{ msg }}</div>
         <div v-if="!isNew && !canWrite && !meta.readonly" class="alert ro-note">🔒 Read-only: your access rights do not allow editing this record.</div>
-        <div class="statusbar" v-if="sf || buttons.length">
+        <div class="statusbar" v-if="sf || buttons.length || stageF">
           <div class="btns"><button v-for="(b, i) in buttons" :key="b.name + i" class="btn" :class="{ primary: b.primary }" @click="act(b.name)">{{ b.label }}</button></div>
+          <div v-if="stageF && !isNew" class="arrows click">
+            <span v-for="st in stages" :key="st.id" class="arrow" :class="{ cur: rec[stageF.name] === st.id }" @click="setStage(st.id)"><span>{{ st.name }}</span></span>
+          </div>
           <div v-if="sf && steps.length" class="arrows" :class="{ click: meta.clickable }">
             <span v-for="s in steps" :key="s" class="arrow" :class="{ cur: state === s, bad: state === s && ['cancel', 'rejected', 'fail'].includes(s) }" @click="clickStep(s)"><span>{{ stateLabel(s) }}</span></span>
           </div>
-          <span v-else-if="sf && state" class="badge" :class="badge(state)">{{ stateLabel(state) }}</span>
+          <span v-else-if="sf && state && !stageF" class="badge" :class="badge(state)">{{ stateLabel(state) }}</span>
         </div>
         <div class="sheet">
+          <div v-if="ribbon" class="ribbon" :class="ribbon.cls">{{ ribbon.label }}</div>
           <div v-if="['paid', 'in_payment', 'partial', 'reversed'].includes(rec.payment_state)" class="ribbon" :class="rec.payment_state">{{ { paid: 'PAID', in_payment: 'IN PAYMENT', partial: 'PARTIAL', reversed: 'REVERSED' }[rec.payment_state as string] }}</div>
           <div class="title">
             <span v-for="f in stars" :key="f.name" class="star" :class="{ on: starOn(f) }" @click="toggleStar(f)">{{ starOn(f) ? '★' : '☆' }}</span>
@@ -384,6 +408,6 @@ select.link { color: var(--link); }
 .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
 .totals .due { font-weight: 700; }
 .ribbon { position: absolute; top: 22px; right: -44px; width: 180px; text-align: center; transform: rotate(45deg); background: var(--success); color: #fff; font-weight: 700; font-size: 13px; padding: 4px 0; z-index: 2; }
-.ribbon.in_payment, .ribbon.partial { background: var(--info); } .ribbon.reversed { background: var(--muted); }
+.ribbon.in_payment, .ribbon.partial { background: var(--info); } .ribbon.lost { background: var(--danger); } .ribbon.reversed { background: var(--muted); }
 .totals .grand { font-size: 18px; border-top: 1px solid var(--border); margin-top: 4px; padding-top: 6px; }
 </style>
