@@ -278,6 +278,10 @@ func fillLineAccounts(moveID int64) {
 // the receipt valuation); everything else uses the journal's default account.
 func lineAccount(x execer, mt string, journal, product int64) int64 {
 	if strings.HasPrefix(mt, "in_") && product > 0 && isValued(x, product) {
+		// periodic: bills are booked straight on the category's stock account (as on the live instance)
+		if companyValuation(x) == "periodic" {
+			return productCosting(x, product).account
+		}
 		return accID(x, accInterim)
 	}
 	// otherwise the product category's income (sales) / expense (purchases) account
@@ -428,6 +432,13 @@ func movePost(tx *sql.Tx, id int64, state string) error {
 		jls = append([]jline{{partnerAcc, name, total, 0}}, jls...)
 	} else {
 		jls = append([]jline{{partnerAcc, name, 0, total}}, jls...)
+	}
+	if mt == "out_invoice" || mt == "out_refund" {
+		cogs, err := cogsLines(tx, id, mt == "out_refund")
+		if err != nil {
+			return err
+		}
+		jls = append(jls, cogs...)
 	}
 	if err := writeLines(tx, id, journal.Int64, idate, partner.Int64, jls, "posted"); err != nil {
 		return err

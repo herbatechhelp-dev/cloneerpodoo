@@ -138,6 +138,12 @@ var configModels = []Model{
 		fl("qty_remaining", "Quantity").L(), fl("duration_expected", "Expected Duration").L(), fl("duration", "Real Duration").L(),
 		sel("state", "Status", "pending", "Waiting for another WO", "waiting", "Waiting for components", "ready", "Ready", "progress", "In Progress", "done", "Finished", "cancel", "Cancelled").L()}},
 	{Name: "quality.alert.team", Label: "Quality Teams", NameField: "name", Fields: []Field{ch("name", "Team Name").Req().L()}},
+	{Name: "res.company", Label: "Companies", NameField: "name", Fields: []Field{
+		ch("name", "Company Name").Req().L(),
+		sel("inventory_valuation", "Inventory Valuation", "periodic", "Periodic (at closing)", "real_time", "Perpetual (at invoicing)").Req().L(),
+		bo("anglo_saxon_accounting", "Use Anglo-Saxon Accounting").L(),
+		m2o("account_stock_journal_id", "Stock Journal", "account.journal"),
+		m2o("account_stock_valuation_id", "Stock Valuation Account", "account.account")}},
 }
 
 var Models = []Model{

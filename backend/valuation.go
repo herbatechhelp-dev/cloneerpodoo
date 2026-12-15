@@ -136,24 +136,27 @@ func purchasePrice(x execer, origin string, product int64) (float64, bool) {
 }
 
 // valuation accumulates debit/credit per account and books one STJ entry.
-type valuation map[int64][2]float64
+// One line per product and account, labelled "REF - Product" like the live instance.
+type valuation []jline
 
-func (v valuation) add(acc int64, debit, credit float64) {
-	cur := v[acc]
-	v[acc] = [2]float64{cur[0] + debit, cur[1] + credit}
+func (v *valuation) add(acc int64, label string, debit, credit float64) {
+	debit, credit = round2(debit), round2(credit)
+	if debit != 0 || credit != 0 {
+		*v = append(*v, jline{acc, label, debit, credit})
+	}
+}
+
+func productName(x execer, product int64) string {
+	var n string
+	x.QueryRow("SELECT name FROM product_template WHERE id=?", product).Scan(&n)
+	return n
 }
 
 func (v valuation) book(tx *sql.Tx, ref string, partner int64) error {
-	var jls []jline
+	jls := []jline(v)
 	var total float64
-	for acc, dc := range v {
-		net := round2(dc[0] - dc[1])
-		if net > 0 {
-			jls = append(jls, jline{acc, ref, net, 0})
-			total += net
-		} else if net < 0 {
-			jls = append(jls, jline{acc, ref, 0, -net})
-		}
+	for _, l := range jls {
+		total += l.debit
 	}
 	if len(jls) == 0 {
 		return nil
@@ -195,8 +198,6 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 	}
 	var origin string
 	tx.QueryRow("SELECT IFNULL(origin,'') FROM stock_picking WHERE name=?", ref).Scan(&origin)
-	counter := map[string]string{"supplier": accInterim, "customer": accCOGS, "inventory": accAdjustment, "production": accWIP}
-	v := valuation{}
 	for _, m := range moves {
 		c := productCosting(tx, m.product)
 		if !c.valued {
@@ -217,25 +218,38 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 		if m.qty > 0 {
 			tx.Exec("UPDATE stock_move SET price_unit=? WHERE picking_id=(SELECT id FROM stock_picking WHERE name=?) AND product_id=?", val/m.qty, ref, m.product)
 		}
-		if !c.realTime {
+		// periodic company valuation: receipts, deliveries and adjustments only leave valuation layers
+		if !c.realTime || companyValuation(tx) == "periodic" {
 			continue
 		}
+		// perpetual: one entry per product, Interim Stock as counterpart (as on the live instance)
+		label := ref
+		if !strings.HasPrefix(ref, "Product Quantity") {
+			label = ref + " - " + productName(tx, m.product)
+		}
+		interim := accID(tx, accInterim)
+		v := valuation{}
 		if du == "internal" {
-			v.add(c.account, val, 0)
-			v.add(accID(tx, counter[su]), 0, val)
+			v.add(interim, label, 0, val)
+			v.add(c.account, label, val, 0)
 		} else {
-			v.add(accID(tx, counter[du]), val, 0)
-			v.add(c.account, 0, val)
+			v.add(c.account, label, 0, val)
+			v.add(interim, label, val, 0)
+		}
+		if err := v.book(tx, label, partner); err != nil {
+			return err
 		}
 	}
-	return v.book(tx, ref, partner)
+	return nil
 }
 
-// valueProduction: components are consumed at their cost into WIP and the finished product
-// enters stock as a new layer at the total component cost.
+// valueProduction books two STJ entries per MO, as on the live instance:
+//
+//	components:       Cr component stock account / Dr Interim Stock
+//	finished product: Dr finished stock account  / Cr Interim Stock (at the components' cost)
 func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product int64, qty float64) error {
-	v := valuation{}
-	wip := accID(tx, accWIP)
+	interim := accID(tx, accInterim)
+	comp := valuation{}
 	var cost float64
 	for _, m := range components {
 		c := productCosting(tx, m.product)
@@ -245,23 +259,102 @@ func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product in
 		val := stockOut(tx, m.product, m.qty, ref)
 		cost += val
 		if c.realTime {
-			v.add(wip, val, 0)
-			v.add(c.account, 0, val)
+			label := ref + " - " + productName(tx, m.product)
+			comp.add(c.account, label, 0, val)
+			comp.add(interim, label, val, 0)
 		}
+	}
+	if err := comp.book(tx, ref, 0); err != nil {
+		return err
 	}
 	fc := productCosting(tx, product)
-	if fc.valued && qty > 0 {
-		price := unitCost(tx, product)
-		if cost > 0 {
-			price = cost / qty
+	if !fc.valued || qty <= 0 {
+		return nil
+	}
+	price := unitCost(tx, product)
+	if cost > 0 {
+		price = cost / qty
+	}
+	val := stockIn(tx, product, qty, price, ref)
+	fin := valuation{}
+	if fc.realTime {
+		label := ref + " - " + productName(tx, product)
+		fin.add(interim, label, 0, val)
+		fin.add(fc.account, label, val, 0)
+	}
+	return fin.book(tx, ref, 0)
+}
+
+// companyValuation returns the company's inventory valuation mode: periodic or real_time.
+func companyValuation(x execer) string {
+	var v string
+	x.QueryRow("SELECT IFNULL(inventory_valuation,'periodic') FROM res_company ORDER BY id LIMIT 1").Scan(&v)
+	if v == "" {
+		v = "periodic"
+	}
+	return v
+}
+
+// cogsLines adds the anglo-saxon cost of goods sold to a customer invoice (as on the live
+// instance): Dr the category expense account (Harga Pokok Penjualan) / Cr the stock account
+// (periodic) or Interim Stock (perpetual), at the cost of the delivered goods.
+func cogsLines(tx *sql.Tx, move int64, refund bool) ([]jline, error) {
+	var origin string
+	tx.QueryRow("SELECT IFNULL(invoice_origin,'') FROM account_move WHERE id=?", move).Scan(&origin)
+	rows, err := tx.Query("SELECT IFNULL(product_id,0),IFNULL(name,''),IFNULL(quantity,0) FROM account_invoice_line WHERE move_id=?", move)
+	if err != nil {
+		return nil, err
+	}
+	type il struct {
+		product int64
+		name    string
+		qty     float64
+	}
+	var ls []il
+	for rows.Next() {
+		var l il
+		rows.Scan(&l.product, &l.name, &l.qty)
+		ls = append(ls, l)
+	}
+	rows.Close()
+	periodic := companyValuation(tx) == "periodic"
+	var out []jline
+	for _, l := range ls {
+		if l.product == 0 || l.qty == 0 {
+			continue
 		}
-		val := stockIn(tx, product, qty, price, ref)
-		if fc.realTime {
-			v.add(fc.account, val, 0)
-			v.add(wip, 0, val)
+		c := productCosting(tx, l.product)
+		if !c.valued {
+			continue
+		}
+		unit := unitCost(tx, l.product)
+		var delivered sql.NullFloat64
+		tx.QueryRow(`SELECT SUM(m.quantity*m.price_unit)/NULLIF(SUM(m.quantity),0) FROM stock_move m JOIN stock_picking p ON p.id=m.picking_id
+			WHERE p.origin=? AND m.product_id=? AND m.state='done' AND p.picking_type_code='outgoing' AND m.price_unit IS NOT NULL`, origin, l.product).Scan(&delivered)
+		if delivered.Valid && delivered.Float64 > 0 {
+			unit = delivered.Float64
+		}
+		val := round2(l.qty * unit)
+		if val == 0 {
+			continue
+		}
+		var expense sql.NullInt64
+		tx.QueryRow("SELECT c.property_account_expense_categ_id FROM product_template p JOIN product_category c ON c.id=p.categ_id WHERE p.id=?", l.product).Scan(&expense)
+		exp := expense.Int64
+		if exp == 0 {
+			exp = accID(tx, accCOGS)
+		}
+		stock := c.account
+		if !periodic {
+			stock = accID(tx, accInterim)
+		}
+		if refund {
+			out = append(out, jline{stock, l.name, val, 0}, jline{exp, l.name, 0, val})
+		} else {
+			out = append(out, jline{stock, l.name, 0, val}, jline{exp, l.name, val, 0})
 		}
 	}
-	return v.book(tx, ref, 0)
+	return out, nil
 }
 
 // ---- physical inventory ----
@@ -398,8 +491,9 @@ func seedOpeningValuation() {
 			continue
 		}
 		val := stockIn(tx, m.product, m.qty, unitCost(tx, m.product), "Opening Inventory Balance")
-		v.add(c.account, val, 0)
-		v.add(accID(tx, accOpening), 0, val)
+		label := "Opening Inventory Balance - " + productName(tx, m.product)
+		v.add(c.account, label, val, 0)
+		v.add(accID(tx, accOpening), label, 0, val)
 	}
 	if v.book(tx, "Opening Inventory Balance", 0) == nil {
 		tx.Commit()

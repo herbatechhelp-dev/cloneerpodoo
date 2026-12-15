@@ -90,5 +90,5 @@ var Menus = []Menu{
 	app("Sign", "✍", "#4a6fa5", m("Documents", m("My Documents"), m("All Documents")), m("Templates"), m("Reports"), m("Configuration", m("Settings"), m("Tags"))),
 	app("Employees", "👥", "#8f5fe8", m("Directory")),
 	app("Apps", "◍", "#e63946", m("Apps", m("Modules"))),
-	app("Settings", "⚙", "#f4a261", m("General Settings"), m("Users & Companies", mm("Users", "res.users"), m("Companies"))),
+	app("Settings", "⚙", "#f4a261", m("General Settings"), m("Users & Companies", mm("Users", "res.users"), mm("Companies", "res.company"))),
 }
