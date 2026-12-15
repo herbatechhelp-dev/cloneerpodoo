@@ -42,11 +42,35 @@ func seed() {
 		"Units", "Pcs", "m", "m²", "Liter", "kg", "Botol", "Roll", "KWH", "gal (US)", "Pack of 6", "km", "mi", "m³", "ft³", "t", "Dozens")
 	list("product_category", "name", "All", "All / Expenses", "All / Saleable", "All / Saleable / Booking Fees", "All / WIP", "All/ Opex", "FG Retur",
 		"Finished Goods", "Goods", "Jasa Maklon", "Manufacture Equipment", "Office Equipment", "Packaging Materials", "Raw Materials", "Services", "Spare Part")
-	for categ, code := range categStockAccount {
-		db.Exec(`UPDATE product_category SET property_cost_method='average',property_valuation='real_time',
-			property_stock_valuation_account_id=(SELECT id FROM account_account WHERE code=?) WHERE name=?`, code, categ)
+	// costing config read from the live instance: name, method, stock, income, expense, production accounts
+	for _, c := range [][6]string{
+		{"All", "standard", "11300180", "63110120", "63110120", ""},
+		{"All / Expenses", "standard", "11300180", "41000010", "51000010", ""},
+		{"All / Saleable", "standard", "11300180", "41000010", "51000010", ""},
+		{"All / Saleable / Booking Fees", "standard", "11300180", "41000010", "51000010", ""},
+		{"All / WIP", "fifo", "11300102", "41000010", "51000010", ""},
+		{"All/ Opex", "standard", "11300180", "43000010", "63110070", ""},
+		{"FG Retur", "fifo", "11300115", "51000010", "51000010", ""},
+		{"Finished Goods", "fifo", "11300101", "41000010", "51000010", "11300101"},
+		{"Goods", "standard", "11300180", "41000010", "51000010", ""},
+		{"Jasa Maklon", "fifo", "11300110", "41000010", "51000010", ""},
+		{"Manufacture Equipment", "standard", "11300180", "12210050", "12210050", ""},
+		{"Office Equipment", "standard", "11300180", "12210030", "12210030", ""},
+		{"Packaging Materials", "fifo", "11300104", "41000010", "11300104", "11300104"},
+		{"Raw Materials", "fifo", "11300103", "41000010", "51000010", "11300103"},
+		{"Services", "standard", "11300180", "41000010", "51000010", ""},
+		{"Spare Part", "standard", "11300180", "51000050", "51000050", ""},
+	} {
+		acc := func(code string) any {
+			if code == "" {
+				return nil
+			}
+			return accID(db, code)
+		}
+		db.Exec(`UPDATE product_category SET property_cost_method=?,property_valuation='real_time',property_stock_valuation_account_id=?,
+			property_account_income_categ_id=?,property_account_expense_categ_id=?,property_stock_account_production_cost_id=? WHERE name=?`,
+			c[1], acc(c[2]), acc(c[3]), acc(c[4]), acc(c[5]), c[0])
 	}
-	db.Exec("UPDATE product_category SET property_cost_method='standard',property_valuation='manual_periodic' WHERE property_cost_method IS NULL")
 	q(`INSERT INTO stock_warehouse(id,name,code) VALUES (1,'PT Herbatech Innopharma Industry','WH'),(2,'Gudang Raw Material','WHRM'),
 		(3,'Gudang Packaging Material','WHPM'),(4,'Gudang Finish Good','WHFG'),(5,'Produksi Utama','PROD1'),(6,'Machines & Inventory','MIN'),
 		(7,'Gudang Work Equipment','GWE'),(8,'Gudang Return','Retur')`)

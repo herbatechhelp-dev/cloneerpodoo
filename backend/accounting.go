@@ -280,6 +280,18 @@ func lineAccount(x execer, mt string, journal, product int64) int64 {
 	if strings.HasPrefix(mt, "in_") && product > 0 && isValued(x, product) {
 		return accID(x, accInterim)
 	}
+	// otherwise the product category's income (sales) / expense (purchases) account
+	col := "property_account_income_categ_id"
+	if strings.HasPrefix(mt, "in_") {
+		col = "property_account_expense_categ_id"
+	}
+	var cat sql.NullInt64
+	if product > 0 {
+		x.QueryRow("SELECT c."+col+" FROM product_template p JOIN product_category c ON c.id=p.categ_id WHERE p.id=?", product).Scan(&cat)
+		if cat.Valid {
+			return cat.Int64
+		}
+	}
 	var acc sql.NullInt64
 	x.QueryRow("SELECT default_account_id FROM account_journal WHERE id=?", journal).Scan(&acc)
 	return acc.Int64

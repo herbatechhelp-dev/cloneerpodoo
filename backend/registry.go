@@ -116,8 +116,11 @@ var configModels = []Model{
 	{Name: "product.category", Label: "Product Categories", NameField: "name", Fields: []Field{
 		ch("name", "Product Category").Req().L(),
 		sel("property_cost_method", "Costing Method", "standard", "Standard Price", "fifo", "First In First Out (FIFO)", "average", "Average Cost (AVCO)").Req().L().Def("standard"),
-		sel("property_valuation", "Inventory Valuation", "manual_periodic", "Manual", "real_time", "Automated").Req().L().Def("manual_periodic"),
-		m2o("property_stock_valuation_account_id", "Stock Valuation Account", "account.account").L()}},
+		sel("property_valuation", "Inventory Valuation", "manual_periodic", "Manual", "real_time", "Automated").Req().L().Def("real_time"),
+		m2o("property_stock_valuation_account_id", "Stock Valuation Account", "account.account").L(),
+		m2o("property_account_income_categ_id", "Income Account", "account.account"),
+		m2o("property_account_expense_categ_id", "Expense Account", "account.account"),
+		m2o("property_stock_account_production_cost_id", "Production Account", "account.account")}},
 	{Name: "stock.warehouse", Label: "Warehouses", NameField: "name", Fields: []Field{ch("name", "Warehouse").Req().L(), ch("code", "Short Name").Req().L()}},
 	{Name: "stock.picking.type", Label: "Operation Types", NameField: "complete_name", Fields: []Field{
 		ch("name", "Operation Type").Req().L(), ch("complete_name", "Display Name").R(),

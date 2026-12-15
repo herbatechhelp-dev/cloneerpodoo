@@ -29,8 +29,9 @@ var categStockAccount = map[string]string{
 	"Packaging Materials": "11300104",
 	"Finished Goods":      "11300101",
 	"All / WIP":           accWIP,
-	"FG Retur":            "11300115",
-	"Jasa Maklon":         "11300110",
+	// other categories use 11300180 Persediaan Lain-Lain
+	"FG Retur":    "11300115",
+	"Jasa Maklon": "11300110",
 }
 
 // fieldVisible evaluates a field's When() condition against the stored record.
@@ -123,25 +124,6 @@ func companyQty(x execer, product int64) float64 {
 	return q.Float64
 }
 
-// updateAverage recomputes the AVCO cost after qtyIn units came in at unit price `price`.
-// It must be called after the quants were increased.
-func updateAverage(x execer, product int64, qtyIn, price float64) {
-	c := productCosting(x, product)
-	if c.method == "standard" || qtyIn <= 0 {
-		return
-	}
-	after := companyQty(x, product)
-	before := after - qtyIn
-	if before < 0 {
-		before = 0
-	}
-	avg := price
-	if before+qtyIn > 0 {
-		avg = (before*unitCost(x, product) + qtyIn*price) / (before + qtyIn)
-	}
-	x.Exec("UPDATE product_template SET standard_price=? WHERE id=?", math.Round(avg*10000)/10000, product)
-}
-
 // purchasePrice is the untaxed unit price of the product on the purchase order the receipt comes from.
 func purchasePrice(x execer, origin string, product int64) (float64, bool) {
 	var sub, qty float64
@@ -199,8 +181,8 @@ type valuedMove struct {
 
 // valuePicking values a validated transfer (quants already moved):
 //
-//	vendor -> stock:    Dr Inventory / Cr Interim Stock at the PO price (AVCO cost updated)
-//	stock -> customer:  Dr COGS / Cr Inventory at the current cost
+//	vendor -> stock:    Dr Inventory / Cr Interim Stock at the PO price (new valuation layer)
+//	stock -> customer:  Dr COGS / Cr Inventory at the FIFO/AVCO/standard cost
 //	stock -> vendor:    Dr Interim Stock / Cr Inventory (return)
 //	stock <-> inventory adjustment: Dr/Cr Penyesuaian Persediaan
 //
@@ -220,23 +202,28 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 		if !c.valued {
 			continue
 		}
-		price := unitCost(tx, m.product)
-		if du == "internal" && su == "supplier" {
-			if p, ok := purchasePrice(tx, origin, m.product); ok && c.method != "standard" {
-				price = p
+		var val float64
+		if du == "internal" { // goods come in
+			price := unitCost(tx, m.product)
+			if su == "supplier" && c.method != "standard" {
+				if p, ok := purchasePrice(tx, origin, m.product); ok {
+					price = p
+				}
 			}
-			updateAverage(tx, m.product, m.qty, price)
+			val = stockIn(tx, m.product, m.qty, price, ref)
+		} else {
+			val = stockOut(tx, m.product, m.qty, ref)
 		}
-		tx.Exec("UPDATE stock_move SET price_unit=? WHERE picking_id=(SELECT id FROM stock_picking WHERE name=?) AND product_id=?", price, ref, m.product)
+		if m.qty > 0 {
+			tx.Exec("UPDATE stock_move SET price_unit=? WHERE picking_id=(SELECT id FROM stock_picking WHERE name=?) AND product_id=?", val/m.qty, ref, m.product)
+		}
 		if !c.realTime {
 			continue
 		}
-		val := round2(m.qty * price)
-		switch {
-		case du == "internal": // goods come in
+		if du == "internal" {
 			v.add(c.account, val, 0)
 			v.add(accID(tx, counter[su]), 0, val)
-		case su == "internal": // goods go out
+		} else {
 			v.add(accID(tx, counter[du]), val, 0)
 			v.add(c.account, 0, val)
 		}
@@ -244,8 +231,8 @@ func valuePicking(tx *sql.Tx, ref string, partner, src, dst int64, moves []value
 	return v.book(tx, ref, partner)
 }
 
-// valueProduction: components are credited at their cost into WIP and the finished product is
-// debited at the total component cost; for AVCO products this cost updates the average.
+// valueProduction: components are consumed at their cost into WIP and the finished product
+// enters stock as a new layer at the total component cost.
 func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product int64, qty float64) error {
 	v := valuation{}
 	wip := accID(tx, accWIP)
@@ -255,7 +242,7 @@ func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product in
 		if !c.valued {
 			continue
 		}
-		val := round2(m.qty * unitCost(tx, m.product))
+		val := stockOut(tx, m.product, m.qty, ref)
 		cost += val
 		if c.realTime {
 			v.add(wip, val, 0)
@@ -263,11 +250,15 @@ func valueProduction(tx *sql.Tx, ref string, components []valuedMove, product in
 		}
 	}
 	fc := productCosting(tx, product)
-	if fc.valued && cost > 0 && qty > 0 {
-		updateAverage(tx, product, qty, cost/qty)
+	if fc.valued && qty > 0 {
+		price := unitCost(tx, product)
+		if cost > 0 {
+			price = cost / qty
+		}
+		val := stockIn(tx, product, qty, price, ref)
 		if fc.realTime {
-			v.add(fc.account, cost, 0)
-			v.add(wip, 0, cost)
+			v.add(fc.account, val, 0)
+			v.add(wip, 0, val)
 		}
 	}
 	return v.book(tx, ref, 0)
@@ -406,7 +397,7 @@ func seedOpeningValuation() {
 		if !c.valued || !c.realTime {
 			continue
 		}
-		val := round2(m.qty * unitCost(tx, m.product))
+		val := stockIn(tx, m.product, m.qty, unitCost(tx, m.product), "Opening Inventory Balance")
 		v.add(c.account, val, 0)
 		v.add(accID(tx, accOpening), 0, val)
 	}
