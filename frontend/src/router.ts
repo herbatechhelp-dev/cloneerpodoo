@@ -11,6 +11,7 @@ export default createRouter({
         { path: '', component: () => import('./views/Placeholder.vue') },
         { path: 'p/:path(.*)', component: () => import('./views/Placeholder.vue') },
         { path: 'v/inventory-overview', component: () => import('./views/InventoryOverview.vue') },
+        { path: 'v/stock-valuation-closing', component: () => import('./views/StockClosing.vue') },
         { path: 'v/accounting-dashboard', component: () => import('./views/AccountingDashboard.vue') },
         { path: 'v/report/:name', component: () => import('./views/ReportView.vue') },
         { path: 'm/:model', component: () => import('./views/ListView.vue') },

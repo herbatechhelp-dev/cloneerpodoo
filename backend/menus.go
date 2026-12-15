@@ -49,7 +49,7 @@ var Menus = []Menu{
 			mf("Payments", "account.payment", "partner_type=supplier"), mm("Products", "product.template"), mm("Vendors", "res.partner")),
 		m("Accounting", m("Transactions", mm("Journal Entries", "account.move"), mm("Journal Items", "account.move.line"), m("Transfers"), m("Analytic Items"), m("Analytic Budget")),
 			m("Assets & Liabilities", m("Assets"), m("Loans")), m("Closing", m("Reconcile"), m("Tax Returns"), m("Lock Dates"))),
-		m("Review", m("Control", mm("Journal Items", "account.move.line"), m("Journal Audit")), m("Audit"), m("Inventory", mm("Inventory Valuation", "stock.quant")), m("Regularization Entries"), m("Purchases"), m("Sales"), m("Logs")),
+		m("Review", m("Control", mm("Journal Items", "account.move.line"), m("Journal Audit")), m("Audit"), m("Inventory", mv("Inventory Valuation", "stock-valuation-closing")), m("Regularization Entries"), m("Purchases"), m("Sales"), m("Logs")),
 		m("Reporting", m("Statement Reports", mv("Balance Sheet", "report/balance-sheet"), mv("Profit and Loss", "report/profit-and-loss"), m("Cash Flow Statement")),
 			m("Ledgers", mv("General Ledger", "report/general-ledger"), mv("Trial Balance", "report/trial-balance")),
 			m("Partner Reports", mv("Partner Ledger", "report/partner-ledger"), mv("Aged Receivable", "report/aged-receivable"), mv("Aged Payable", "report/aged-payable")),

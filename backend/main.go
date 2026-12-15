@@ -336,6 +336,7 @@ func main() {
 	}
 	migrate()
 	seed()
+	go closingCron()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/login", login)
@@ -356,6 +357,8 @@ func main() {
 	mux.HandleFunc("POST /api/chatter/{model}/{id}", auth(chatterPost))
 	mux.HandleFunc("GET /api/smart/{model}/{id}", auth(smartButtons))
 	mux.HandleFunc("GET /api/report/{name}", auth(reportHandler))
+	mux.HandleFunc("GET /api/stock-closing", auth(stockClosingReport))
+	mux.HandleFunc("POST /api/stock-closing", auth(stockClosingPost))
 
 	port := os.Getenv("PORT")
 	if port == "" {

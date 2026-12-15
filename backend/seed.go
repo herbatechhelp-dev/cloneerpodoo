@@ -30,8 +30,8 @@ func seed() {
 	q(`INSERT INTO res_users(id,name,login,email) VALUES (1,'Administrator','admin','admin@herbatech.example'),(2,'Finance Officer','finance','finance@herbatech.example')`)
 	q(`INSERT INTO crm_team(id,name,user_id) VALUES (1,'Sales',1)`)
 	// company settings as on the live instance: periodic valuation, anglo-saxon, STJ journal
-	db.Exec(`INSERT INTO res_company(id,name,inventory_valuation,anglo_saxon_accounting,account_stock_journal_id,account_stock_valuation_id)
-		VALUES (1,'PT Herbatech Innopharma Industry','periodic',1,?,?)`, journalStock, accID(db, "11300180"))
+	db.Exec(`INSERT INTO res_company(id,name,inventory_valuation,inventory_period,anglo_saxon_accounting,account_stock_journal_id,account_stock_valuation_id)
+		VALUES (1,'PT Herbatech Innopharma Industry','periodic','manual',1,?,?)`, journalStock, accID(db, "11300180"))
 	q(`INSERT INTO product_pricelist(id,name,currency) VALUES (1,'Default IDR pricelist','IDR')`)
 	q(`INSERT INTO account_payment_term(name,days) VALUES ('Immediate Payment',0),('15 Days',15),('21 Days',21),('30 Days',30),('45 Days',45),
 		('End of Following Month',60),('10 Days after End of Next Month',70),('30% Now, Balance 60 Days',60),('2/7 Net 30',30),('90 days, on the 10th',90)`)

@@ -121,7 +121,8 @@ var configModels = []Model{
 		m2o("property_stock_valuation_account_id", "Stock Valuation Account", "account.account").L(),
 		m2o("property_account_income_categ_id", "Income Account", "account.account"),
 		m2o("property_account_expense_categ_id", "Expense Account", "account.account"),
-		m2o("property_stock_account_production_cost_id", "Production Account", "account.account")}},
+		m2o("property_stock_account_production_cost_id", "Production Account", "account.account"),
+		m2o("account_stock_variation_id", "Stock Variation Account", "account.account")}},
 	{Name: "stock.warehouse", Label: "Warehouses", NameField: "name", Fields: []Field{ch("name", "Warehouse").Req().L(), ch("code", "Short Name").Req().L()}},
 	{Name: "stock.picking.type", Label: "Operation Types", NameField: "complete_name", Fields: []Field{
 		ch("name", "Operation Type").Req().L(), ch("complete_name", "Display Name").R(),
@@ -140,7 +141,8 @@ var configModels = []Model{
 	{Name: "quality.alert.team", Label: "Quality Teams", NameField: "name", Fields: []Field{ch("name", "Team Name").Req().L()}},
 	{Name: "res.company", Label: "Companies", NameField: "name", Fields: []Field{
 		ch("name", "Company Name").Req().L(),
-		sel("inventory_valuation", "Inventory Valuation", "periodic", "Periodic (at closing)", "real_time", "Perpetual (at invoicing)").Req().L(),
+		sel("inventory_valuation", "Valuation", "periodic", "Periodic (at closing)", "real_time", "Perpetual (at invoicing)").Req().L(),
+		sel("inventory_period", "Inventory Period", "manual", "Manual", "daily", "Daily", "monthly", "Monthly").Req().L().Def("manual"),
 		bo("anglo_saxon_accounting", "Use Anglo-Saxon Accounting").L(),
 		m2o("account_stock_journal_id", "Stock Journal", "account.journal"),
 		m2o("account_stock_valuation_id", "Stock Valuation Account", "account.account")}},
