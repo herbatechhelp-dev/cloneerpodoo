@@ -2,11 +2,13 @@
 // CRM > My Pipeline (Odoo 19 crm_kanban): stage columns with activity progress bars and revenue
 // sums, draggable cards, quick create, folding, stage management, and the Forecast variant
 // (grouped by expected closing month).
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type ModelMeta, type Row } from '../api'
 import { fmtDate, fmtMoney } from '../format'
 import { state as session } from '../store'
+import { activityBus, activityChanged, dueLabel, stateOf, typeIcon } from '../activity'
+import ActivityDialog from './ActivityDialog.vue'
 
 const route = useRoute(), router = useRouter()
 const app = route.params.app as string
@@ -153,13 +155,19 @@ async function setPriority(l: Row, n: number) {
   l.priority = String(Number(l.priority) === n ? 0 : n)
   await api.update('crm.lead', l.id, { priority: l.priority }).catch((e) => (msg.value = e.message))
 }
-const actOpen = ref(0)
-async function markDone(l: Row) {
-  const summary = l.activity_summary || l.activity_type_id_name || 'Activity'
-  await api.update('crm.lead', l.id, { activity_type_id: null, activity_summary: null, activity_date_deadline: null })
-  await api.post('crm.lead', l.id, `${summary}: done`, 'note').catch(() => {})
-  actOpen.value = 0; Object.assign(l, await api.get('crm.lead', l.id))
+// activity popover on the card clock (Odoo KanbanActivity): the record's planned activities
+const actOpen = ref(0), actList = ref<Row[]>([]), actDialog = ref<{ id: number; activity: Row | null } | null>(null)
+async function toggleActs(l: Row) {
+  if (actOpen.value === l.id) { actOpen.value = 0; return }
+  actOpen.value = l.id
+  actList.value = await api.activities('crm.lead', l.id).catch(() => [])
 }
+async function markDone(a: Row) {
+  await api.activityDone(a.id)
+  actOpen.value = 0
+  activityChanged()
+}
+watch(() => activityBus.tick, load)
 const initials = (n?: string) => (n ?? '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 const hue = (n?: string) => [...(n ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 11)
 const tagList = (t?: string) => String(t ?? '').split(',').map((x) => x.trim()).filter(Boolean)
@@ -262,14 +270,15 @@ const listView = () => router.push({ path: `/a/${app}/m/crm.lead`, query: { t: t
               <div v-if="tagList(l.tag_ids).length" class="tags"><span v-for="t in tagList(l.tag_ids)" :key="t" class="tag" :class="'c' + (t.length % 8)">{{ t }}</span></div>
               <div class="foot" @click.stop>
                 <span class="stars3"><span v-for="n in 3" :key="n" class="st" :class="{ on: n <= Number(l.priority), ro: !canWrite }" @click="setPriority(l, n)">{{ n <= Number(l.priority) ? '★' : '☆' }}</span></span>
-                <span class="act" :class="l.activity_state || 'none'" :title="l.activity_summary || 'Schedule an activity'" @click="actOpen = actOpen === l.id ? 0 : l.id">🕓</span>
+                <span class="act" :class="l.activity_state || 'none'" :title="l.activity_summary || 'Schedule an activity'" @click="toggleActs(l)">🕓</span>
                 <div v-if="actOpen === l.id" class="dropdown actpop">
-                  <template v-if="l.activity_state">
-                    <div class="header">{{ l.activity_type_id_name || 'Activity' }}</div>
-                    <div class="meta">{{ l.activity_summary }}<br />Due {{ fmtDate(l.activity_date_deadline) }} · <b :class="'s-' + l.activity_state">{{ l.activity_state }}</b></div>
-                    <div class="sep" /><a @click="markDone(l)">✓ Mark Done</a><a @click="openLead(l.id)">✎ Edit</a>
-                  </template>
-                  <template v-else><div class="meta">No activity planned.</div><a @click="openLead(l.id)">+ Schedule an activity</a></template>
+                  <div v-for="a in actList" :key="a.id" class="pa">
+                    <div class="header">{{ typeIcon(a.activity_type_id_name) }} {{ a.activity_type_id_name || 'Activity' }}</div>
+                    <div class="meta">{{ a.summary }}<br /><b :class="'s-' + stateOf(a.date_deadline)">{{ dueLabel(a.date_deadline) }}</b> · {{ a.user_id_name }}</div>
+                    <div class="row2"><a @click="markDone(a)">✓ Mark Done</a><a @click="actDialog = { id: l.id, activity: a }; actOpen = 0">✎ Edit</a></div>
+                  </div>
+                  <div v-if="!actList.length" class="meta">No activity planned.</div>
+                  <div class="sep" /><a @click="actDialog = { id: l.id, activity: null }; actOpen = 0">+ Schedule an activity</a>
                 </div>
                 <span class="sp" />
                 <span v-if="l.date_deadline && groupBy !== 'month'" class="dl" :class="{ late: l.date_deadline < new Date().toISOString().slice(0, 10) && l.won_status === 'pending' }">{{ fmtDate(l.date_deadline) }}</span>
@@ -287,6 +296,7 @@ const listView = () => router.push({ path: `/a/${app}/m/crm.lead`, query: { t: t
           <div class="qbtn"><button class="btn primary" @click="addStage">Add</button><button class="btn" @click="newStage = null">Discard</button></div></div>
       </section>
     </div>
+    <ActivityDialog v-if="actDialog" model="crm.lead" :id="actDialog.id" :activity="actDialog.activity" @close="actDialog = null" />
   </div>
 </template>
 
@@ -337,7 +347,9 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); display: f
 .act.planned { filter: none; opacity: 1; text-shadow: 0 0 0 var(--success); color: transparent; }
 .act.today { filter: none; opacity: 1; text-shadow: 0 0 0 var(--warning); color: transparent; }
 .act.overdue { filter: none; opacity: 1; text-shadow: 0 0 0 var(--danger); color: transparent; }
-.actpop { left: 40px; top: 20px; min-width: 230px; cursor: default; }
+.actpop { left: 40px; top: 20px; min-width: 250px; cursor: default; z-index: 5; }
+.pa { padding: 4px 0; } .pa + .pa { border-top: 1px solid var(--border); }
+.row2 { display: flex; } .row2 a { flex: 1; }
 .s-overdue { color: var(--danger); } .s-today { color: var(--warning); } .s-planned { color: var(--success); }
 .dl { font-size: 12px; color: var(--muted); } .dl.late { color: var(--danger); }
 .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 10px; font-weight: 600; }

@@ -227,6 +227,7 @@ func seed() {
 		('QCP00002','Kadar Air Ruahan',2,31,1,'operation','measure',5,'%',0,7,1,'Moisture analyzer, maksimum 7%.'),
 		('QCP00003','Uji Mikrobiologi Produk Jadi',NULL,32,1,'operation','passfail',NULL,'',NULL,NULL,1,'ALT dan kapang/khamir sesuai standar BPOM.')`)
 	seedOpeningValuation()
+	seedActivities()
 }
 
 // seedUsers: the administrator (all apps as Administrator, like the live admin) and one demo

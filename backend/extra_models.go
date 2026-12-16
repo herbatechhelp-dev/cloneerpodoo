@@ -44,7 +44,7 @@ var extraModels = []Model{
 		sel("category", "Action", "default", "None", "upload_file", "Upload Document", "phonecall", "Phonecall", "meeting", "Meeting").L().Def("default"),
 		ch("res_model", "Model").L(), it("delay_count", "Schedule").L(),
 		sel("delay_unit", "Delay units", "days", "days", "weeks", "weeks", "months", "months").L().Def("days"),
-		ch("summary", "Default Summary"), bo("active", "Active").Def("1")}},
+		ch("summary", "Default Summary"), ch("icon", "Icon"), it("sequence", "Sequence"), bo("active", "Active").Def("1")}},
 	{Name: "stock.route", Label: "Routes", NameField: "name", Fields: []Field{
 		ch("name", "Route").Req().L(), it("sequence", "Sequence"), bo("product_selectable", "Products").L(), bo("warehouse_selectable", "Warehouses").L(),
 		m2o("warehouse_id", "Warehouse", "stock.warehouse").L(), bo("active", "Active").Def("1")}},
@@ -172,6 +172,7 @@ func init() {
 				return notAllowed(state)
 			}
 			_, err := tx.Exec("UPDATE hr_leave SET state='validate', first_approver_id=(SELECT id FROM hr_employee WHERE user_id=? LIMIT 1) WHERE id=?", adminUser, id)
+			leaveCloseActivities(tx, id, true, actorOf(tx))
 			return err
 		},
 		"refuse": func(tx *sql.Tx, id int64, state string) error {
@@ -179,6 +180,7 @@ func init() {
 				return notAllowed(state)
 			}
 			_, err := tx.Exec("UPDATE hr_leave SET state='refuse' WHERE id=?", id)
+			leaveCloseActivities(tx, id, false, "")
 			return err
 		},
 		"reset": func(tx *sql.Tx, id int64, state string) error {
@@ -186,6 +188,9 @@ func init() {
 				return errors.New("only refused or cancelled requests can be reset")
 			}
 			_, err := tx.Exec("UPDATE hr_leave SET state='confirm' WHERE id=?", id)
+			if err == nil {
+				scheduleActivity(tx, "hr.leave", id, leaveTypeApproval(tx), "", "", "", adminUser, adminUser)
+			}
 			return err
 		},
 	}
@@ -227,6 +232,10 @@ func seedExtra(tx *sql.Tx) {
 	q(`INSERT INTO mail_activity_type(name,category,delay_count,delay_unit,active) VALUES ('Email','default',0,'days',1),('Call','phonecall',2,'days',1),
 		('Meeting','meeting',0,'days',1),('To-Do','default',5,'days',1),('Upload Document','upload_file',5,'days',1),('Request Signature','default',3,'days',1),
 		('Exception','default',0,'days',1)`)
+	q(`INSERT INTO mail_activity_type(name,category,res_model,delay_count,delay_unit,summary,active) VALUES
+		('Time Off Approval','default','hr.leave',0,'days','',1),('Allocation Approval','default','hr.leave.allocation',0,'days','',1),
+		('Maintenance Request','default','maintenance.request',0,'days','',1),('Order Upsell','default','sale.order',0,'days','',1)`)
+	q(`UPDATE mail_activity_type SET icon=CASE category WHEN 'phonecall' THEN '📞' WHEN 'meeting' THEN '👥' WHEN 'upload_file' THEN '⬆' ELSE CASE name WHEN 'Email' THEN '✉' WHEN 'To-Do' THEN '✔' WHEN 'Request Signature' THEN '✍' WHEN 'Exception' THEN '⚠' ELSE '🕓' END END, sequence=id`)
 	q(`INSERT INTO crm_tag(name,color) VALUES ('Product',1),('Services',2),('Information',3),('Design',4),('Training',5),('Consulting',6)`)
 	q(`INSERT INTO product_attribute(name,display_type,create_variant,value_names) VALUES ('Ukuran','radio','always','Sachet, Botol 60 ml, Botol 100 ml')`)
 	q(`INSERT INTO stock_route(name,sequence,product_selectable,warehouse_selectable,active) VALUES

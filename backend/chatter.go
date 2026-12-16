@@ -25,7 +25,7 @@ func init() {
 			{Name: "res_id", Label: "Record", Type: "int"},
 			{Name: "author", Label: "Author", Type: "char"},
 			{Name: "body", Label: "Body", Type: "text"},
-			{Name: "kind", Label: "Type", Type: "select", Options: opts("message", "Message", "note", "Note", "tracking", "Tracking")},
+			{Name: "kind", Label: "Type", Type: "select", Options: opts("message", "Message", "note", "Note", "tracking", "Tracking", "activity", "Activity Done")},
 			{Name: "old_value", Label: "Old", Type: "char"},
 			{Name: "new_value", Label: "New", Type: "char"},
 			{Name: "date", Label: "Date", Type: "char"},

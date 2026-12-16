@@ -53,5 +53,12 @@ export const api = {
     variation: { account: string; debit?: number; credit?: number }[]; variationTotal: number; ending: { account: string; value: number }[]; endingTotal: number; posted?: string }>('GET', `/api/stock-closing?date=${date}`),
   postStockClosing: (date: string) => req<{ entry: string }>('POST', '/api/stock-closing', { date }),
   collectionAction: (m: string, name: string) => req<{ ok: boolean }>('POST', `/api/models/${m}/action/${name}`),
+  activities: (m: string, id: string | number) => req<Row[]>('GET', `/api/activities/${m}/${id}`),
+  schedule: (m: string, id: string | number, v: Row) => req<{ id: number }>('POST', `/api/activities/${m}/${id}`, v),
+  activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),
+  activityUpdate: (aid: number, v: Row) => req('PUT', `/api/activity/${aid}`, v),
+  activityCancel: (aid: number) => req('DELETE', `/api/activity/${aid}`),
+  activitySystray: () => req<{ model: string; name: string; overdue: number; today: number; planned: number; total: number }[]>('GET', '/api/activity-systray'),
+  activityList: (model = '', all = false) => req<Row[]>('GET', `/api/activity-list?model=${encodeURIComponent(model)}${all ? '&all=1' : ''}`),
   smart: (m: string, id: string | number) => req<{ label: string; icon: string; count: number; model: string; filter: string }[]>('GET', `/api/smart/${m}/${id}`),
 }

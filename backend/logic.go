@@ -203,6 +203,8 @@ func compute(md *Model, rows []map[string]any) {
 		switch md.Name {
 		case "crm.lead":
 			computeLead(row)
+		case "mail.activity":
+			computeActivity(row)
 		case "crm.lost.reason":
 			var n int
 			db.QueryRow("SELECT COUNT(*) FROM crm_lead WHERE lost_reason_id=?", row["id"]).Scan(&n)
@@ -467,6 +469,8 @@ func runAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var open openRecord
+	txActor.Store(tx, envOf(r).Name) // actions post chatter messages as the acting user
+	defer txActor.Delete(tx)
 	err = fn(tx, id, state.String)
 	if err != nil && !errors.As(err, &open) {
 		jsonOut(w, 400, map[string]string{"error": err.Error()})

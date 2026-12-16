@@ -43,9 +43,10 @@ var crmModels = []Model{
 			sel("won_status", "Is Won", "pending", "Pending", "won", "Won", "lost", "Lost").R().LO(),
 			sel("type", "Type", "lead", "Lead", "opportunity", "Opportunity").Def("opportunity").LO(),
 			// next activity (Odoo: mail.activity on the record)
-			m2o("activity_type_id", "Next Activity", "mail.activity.type").P("Next Activity"),
-			ch("activity_summary", "Summary").P("Next Activity"),
-			da("activity_date_deadline", "Due Date").P("Next Activity"),
+			// nearest activity, mirrored from mail.activity (scheduled from the chatter)
+			m2o("activity_type_id", "Next Activity", "mail.activity.type").R().LO(),
+			ch("activity_summary", "Next Activity Summary").R().LO(),
+			da("activity_date_deadline", "Next Activity Deadline").R().LO(),
 			ch("activity_state", "Activity State").C().LO(),
 			tx("description", "Notes").P("Notes"),
 			ch("partner_name", "Company Name").P("Contacts"),
@@ -363,14 +364,23 @@ func seedCRM(tx *sql.Tx) {
 			actDate = d(l.actDays)
 		}
 		res, err := tx.Exec(`INSERT INTO crm_lead(name,type,partner_id,partner_name,contact_name,email_from,expected_revenue,stage_id,user_id,team_id,priority,tag_ids,
-			activity_type_id,activity_summary,activity_date_deadline,date_deadline,color,active,won_status,date_open,create_date)
-			VALUES(?,'opportunity',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,1,'pending',?,?)`,
-			l.name, l.partner, l.partnerName, l.contact, l.email, l.revenue, l.stage, user, l.prio, l.tags, l.actType, l.actSummary, actDate, d(l.deadline), l.color,
+			date_deadline,color,active,won_status,date_open,create_date)
+			VALUES(?,'opportunity',?,?,?,?,?,?,?,1,?,?,?,?,1,'pending',?,?)`,
+			l.name, l.partner, l.partnerName, l.contact, l.email, l.revenue, l.stage, user, l.prio, l.tags, d(l.deadline), l.color,
 			nowStr(), nowStr())
 		if err != nil {
 			panic(err)
 		}
 		id, _ := res.LastInsertId()
+		if actDate != nil {
+			owner := int64(l.user)
+			if owner == 0 {
+				owner = adminUser
+			}
+			if _, err := scheduleActivity(tx, "crm.lead", id, asInt(l.actType), l.actSummary, "", actDate.(string), owner, owner); err != nil {
+				panic(err)
+			}
+		}
 		var won bool
 		tx.QueryRow("SELECT is_won FROM crm_stage WHERE id=?", l.stage).Scan(&won)
 		if won {

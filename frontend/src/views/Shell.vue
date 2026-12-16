@@ -5,6 +5,7 @@ import { flatMenus, menuLink, state } from '../store'
 import type { Menu } from '../api'
 import CommandPalette from './CommandPalette.vue'
 import UserMenu from './UserMenu.vue'
+import ActivityMenu from './ActivityMenu.vue'
 
 const route = useRoute(), router = useRouter()
 // opening an app goes to its first menu with an action, like Odoo's app default action
@@ -52,7 +53,7 @@ function entries(top: Menu): Entry[] {
       <button class="sys" title="Search menus (Ctrl+K)" @click.stop="palette?.show()">⌕ <span class="kbd">Ctrl K</span></button>
       <span v-if="state.debug" class="sys bug" title="Developer mode is active">🐞</span>
       <router-link to="/a/Discuss" class="sys" title="Discuss">💬</router-link>
-      <span class="sys" title="Activities">🕓</span>
+      <ActivityMenu />
       <span class="co">{{ state.company }}</span>
       <UserMenu />
     </nav>
