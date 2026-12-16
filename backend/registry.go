@@ -112,7 +112,14 @@ func checklist(n, l string) Field {
 
 // Configuration models (seeded from the live instance).
 var configModels = []Model{
-	{Name: "crm.team", Label: "Sales Teams", NameField: "name", Fields: []Field{ch("name", "Sales Team").Req().L(), m2o("user_id", "Team Leader", "res.users").L()}},
+	{Name: "crm.team", Label: "Sales Teams", NameField: "name", Fields: []Field{
+		ch("name", "Sales Team").Req().L(), m2o("user_id", "Team Leader", "res.users").L(), ch("alias_name", "Email Alias").Rt(),
+		bo("use_leads", "Leads").Rt(), bo("use_opportunities", "Pipeline").Def("1").Rt(),
+		fl("invoiced_target", "Invoicing Target").W("monetary").Rt(), it("color", "Color Index").LO(), it("sequence", "Sequence").LO(),
+		bo("active", "Active").Def("1").LO(),
+		o2m("member_ids", "Members", "crm.team.member", "crm_team_id").P("Members").Cols("user_id", "active")}},
+	{Name: "crm.team.member", Label: "Sales Team Members", NameField: "user_id", Fields: []Field{
+		m2o("crm_team_id", "Sales Team", "crm.team").Req().L(), m2o("user_id", "Salesperson", "res.users").Req().L(), bo("active", "Active").Def("1").L()}},
 	{Name: "product.pricelist", Label: "Pricelists", NameField: "name", Fields: []Field{ch("name", "Pricelist Name").Req().L(), ch("currency", "Currency").L()}},
 	{Name: "account.payment.term", Label: "Payment Terms", NameField: "name", Fields: []Field{ch("name", "Payment Terms").Req().L(), it("days", "Due (days)").L()}},
 	{Name: "account.tax", Label: "Taxes", NameField: "name", Fields: []Field{

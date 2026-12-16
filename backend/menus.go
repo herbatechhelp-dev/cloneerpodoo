@@ -68,12 +68,12 @@ var Menus = []Menu{
 
 	app("CRM", "◆", "#17a398",
 		m("Sales", mv("My Pipeline", "crm-pipeline"), mv("My Activities", "activities?model=crm.lead").G(gSaleOwn), mf("My Quotations", "sale.order", "state=draft,sent"),
-			mm("Teams", "crm.team"), mm("Customers", "res.partner")),
+			mv("Teams", "sales-teams"), mm("Customers", "res.partner")),
 		mf("Leads", "crm.lead", "type=lead").G(gLeadMenu),
 		m("Reporting", mv("Forecast", "crm-pipeline?group=forecast"), mf("Pipeline", "crm.lead", "type=opportunity").Gr("rows=stage_id&measures=__count&chart=bar"), mm("Leads", "crm.lead").P("rows=user_id&cols=stage_id&measures=expected_revenue,__count"),
 			mv("Activities", "activities?model=crm.lead&all=1")).G(gSaleOwn),
 		m("Configuration", settingsMenu(),
-			mm("Sales Teams", "crm.team"), x("Teams Members", "crm.team.member").G(gTechnical),
+			mm("Sales Teams", "crm.team"), mm("Teams Members", "crm.team.member").G(gTechnical),
 			m("Activities", mm("Activity Types", "mail.activity.type"), x("Activity Plans", "mail.activity.plan").G(gSaleAdmin)),
 			x("Recurring Plans", "crm.recurring.plan").G(gRecurring),
 			m("Pipeline", mm("Stages", "crm.stage").G(gTechnical), mm("Tags", "crm.tag"), mm("Lost Reasons", "crm.lost.reason")).G(gSaleAdmin),
@@ -102,7 +102,7 @@ var Menus = []Menu{
 
 	app("Sales", "📊", "#e8a33a",
 		m("Orders", mf("Quotations", "sale.order", "state=draft,sent,cancel").G(gSaleOwn), mf("Orders", "sale.order", "state=sale").G(gSaleOwn),
-			mm("Sales Teams", "crm.team").G(gSaleAdmin), mm("Customers", "res.partner").G(gSaleOwn)),
+			mv("Sales Teams", "sales-teams").G(gSaleAdmin), mm("Customers", "res.partner").G(gSaleOwn)),
 		m("To Invoice", mf("Orders to Invoice", "sale.order", "invoice_status=to invoice"), mf("Orders to Upsell", "sale.order", "invoice_status=upselling")).G(gSaleOwn),
 		m("Products", mm("Products", "product.template"), mm("Product Variants", "product.template").G(gVariants), mm("Pricelists", "product.pricelist").G(gPricelist)).G(gSaleOwn),
 		m("Reporting", mf("Sales", "sale.order", "state=sale").Gr("rows=date_order:month&measures=amount_untaxed&chart=bar"), mf("Salespersons", "sale.order", "state=sale").Gr("rows=user_id&measures=amount_untaxed&chart=bar"), mm("Products", "sale.order.line").P("rows=product_id&measures=product_uom_qty,price_subtotal"), mf("Customers", "sale.order", "state=sale").P("rows=partner_id&cols=date_order:month&measures=amount_untaxed")).G(gSaleAdmin),

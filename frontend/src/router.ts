@@ -10,6 +10,7 @@ export default createRouter({
       children: [
         { path: '', component: () => import('./views/Placeholder.vue') },
         { path: 'p/:path(.*)', component: () => import('./views/Placeholder.vue') },
+        { path: 'v/sales-teams', component: () => import('./views/SalesTeams.vue') },
         { path: 'v/projects', component: () => import('./views/ProjectKanban.vue') },
         { path: 'v/tasks', component: () => import('./views/TaskKanban.vue') },
         { path: 'v/activities', component: () => import('./views/ActivityView.vue') },

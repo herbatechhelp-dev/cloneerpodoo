@@ -15,7 +15,7 @@ cd frontend; npm install; npm run dev
 Buka http://localhost:5173 dan login `admin` / `admin` (hanya untuk dev; ganti lewat env `ADMIN_PASSWORD`).
 
 Akun demo per role (password `demo`): `sales`, `salesmgr`, `purchase`, `gudang`, `produksi`, `qc`, `finance`.
-Detail role, access rights dan record rules: [docs/security.md](docs/security.md). CRM pipeline: [docs/crm.md](docs/crm.md). Activities: [docs/activities.md](docs/activities.md). Pivot & Graph: [docs/reporting.md](docs/reporting.md). Project: [docs/project.md](docs/project.md). Tekan `Ctrl+K` untuk mencari menu.
+Detail role, access rights dan record rules: [docs/security.md](docs/security.md). CRM pipeline: [docs/crm.md](docs/crm.md). Activities: [docs/activities.md](docs/activities.md). Pivot & Graph: [docs/reporting.md](docs/reporting.md). Project: [docs/project.md](docs/project.md). Sales Teams: [docs/sales-teams.md](docs/sales-teams.md). Tekan `Ctrl+K` untuk mencari menu.
 Database SQLite `backend/erp.db` dibuat dan diisi data contoh otomatis saat pertama jalan.
 
 Catatan: konfigurasi (akun, jurnal, gudang, operation type) mengikuti instance Odoo sumber; nomor rekening bank disamarkan.

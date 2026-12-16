@@ -387,6 +387,7 @@ func main() {
 	mux.HandleFunc("POST /api/chatter/{model}/{id}", auth(guardRecord("read", chatterPost)))
 	mux.HandleFunc("GET /api/smart/{model}/{id}", auth(guardRecord("read", smartButtons)))
 	activityRoutes(mux)
+	teamRoutes(mux)
 	mux.HandleFunc("GET /api/report/{name}", auth(guardGroups(reportHandler, gAccReadonly, gInvBanks)))
 	mux.HandleFunc("GET /api/stock-closing", auth(guardGroups(stockClosingReport, gAccReadonly)))
 	mux.HandleFunc("POST /api/stock-closing", auth(guardGroups(stockClosingPost, gBookkeeper, gAccAdmin)))

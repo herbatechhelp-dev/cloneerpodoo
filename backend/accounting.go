@@ -748,6 +748,11 @@ func invoiceFromOrder(tx *sql.Tx, id int64, tbl, mt string, journal int64, lines
 	}
 	if mt == "out_invoice" {
 		move["x_studio_invoice_type"] = "INV-2"
+		var team sql.NullInt64
+		tx.QueryRow("SELECT team_id FROM sale_order WHERE id=?", id).Scan(&team)
+		if team.Valid {
+			move["team_id"] = team.Int64 // Odoo carries the order's sales team to the invoice
+		}
 	} else {
 		move["ref"] = name
 	}

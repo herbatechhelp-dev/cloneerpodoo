@@ -146,7 +146,7 @@ var accessSeed = []string{
 	"account.payment.term 10:r--- 1:r--- 21:r--- 28:rwcu",
 	"account.payment 25:r--- 26:rwcu",
 	"account.tax 1:r--- 21:r--- 25:r--- 26:r--- 28:rwcu 59:r--- 60:r---",
-	"crm.team 1:r--- 21:r--- 23:rwcu",
+	"crm.team 1:r--- 21:r--- 23:rwcu", "crm.team.member 1:r--- 23:rwcu",
 	"ir.model.access 2:rwcu 1:r---",
 	"ir.rule 2:rwcu 1:r---",
 	"res.groups 1:r--- 2:rwcu",

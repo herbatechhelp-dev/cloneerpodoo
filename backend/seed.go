@@ -37,7 +37,9 @@ func seed() {
 			log.Fatal(err)
 		}
 	}
-	q(`INSERT INTO crm_team(id,name,user_id) VALUES (1,'Sales',1)`)
+	q(`INSERT INTO crm_team(id,name,user_id,alias_name,use_leads,use_opportunities,invoiced_target,color,sequence,active) VALUES
+		(1,'Sales',1,'sales',1,1,25000000,0,1,1),(2,'Distribusi Apotek',8,'apotek',0,1,15000000,4,2,1)`)
+	q(`INSERT INTO crm_team_member(crm_team_id,user_id,active) VALUES (1,1,1),(1,3,1),(2,8,1),(2,3,1)`)
 	// company settings as on the live instance: periodic valuation, anglo-saxon, STJ journal
 	db.Exec(`INSERT INTO res_company(id,name,inventory_valuation,inventory_period,anglo_saxon_accounting,account_stock_journal_id,account_stock_valuation_id)
 		VALUES (1,'PT Herbatech Innopharma Industry','periodic','manual',1,?,?)`, journalStock, accID(db, "11300180"))
@@ -209,7 +211,7 @@ func seed() {
 	q(`INSERT INTO sale_order(id,name,create_date,partner_id,date_order,pricelist_id,payment_term_id,user_id,team_id,warehouse_id,picking_policy,
 		amount_untaxed,amount_tax,amount_total,state,invoice_status) VALUES
 		(1,'SO-00001/HERBATECH/12/` + y + `','2026-12-10 10:02:00',2,'2026-12-10 10:10:00',1,1,3,1,4,'direct',4250000,467500,4717500,'sale','to invoice'),
-		(2,'SO-00002/HERBATECH/12/` + y + `','2026-12-12 09:14:00',3,'2026-12-12 09:14:00',1,4,8,1,4,'direct',850000,93500,943500,'draft','no')`)
+		(2,'SO-00002/HERBATECH/12/` + y + `','2026-12-12 09:14:00',3,'2026-12-12 09:14:00',1,4,8,2,4,'direct',850000,93500,943500,'draft','no')`)
 	q(`INSERT INTO sale_order_line(order_id,product_id,name,product_uom_qty,qty_delivered,qty_invoiced,product_uom_id,price_unit,tax_id,price_subtotal,price_tax) VALUES
 		(1,1,'Vitameal Active Balance',50,0,0,18,85000,9,4250000,467500),(2,1,'Vitameal Active Balance',10,0,0,18,85000,9,850000,93500)`)
 	q(`INSERT INTO stock_picking(id,name,picking_type_id,picking_type_code,partner_id,location_id,location_dest_id,scheduled_date,origin,state,priority,move_type) VALUES

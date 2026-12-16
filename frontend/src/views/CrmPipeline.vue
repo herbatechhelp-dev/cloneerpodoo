@@ -26,7 +26,12 @@ const FILTERS: Facet[] = [
   { key: 'open', label: 'Open Opportunities' }, { key: 'won', label: 'Won' }, { key: 'lost', label: 'Lost' },
   { key: 'late', label: 'Late Activities' }, { key: 'today', label: 'Today Activities' }, { key: 'future', label: 'Future Activities' },
 ]
-const facets = ref<Facet[]>(route.query.all ? [] : [FILTERS[0]])
+// opened from a Sales Team card: the team replaces "My Pipeline", plus the clicked figure
+const teamId = Number(route.query.team) || 0
+const initial: Facet[] = teamId ? [{ key: 'team', label: `Sales Team: ${route.query.tn ?? teamId}` }] : route.query.all ? [] : [FILTERS[0]]
+if (route.query.flt === 'open') initial.push(FILTERS[2])
+if (route.query.flt === 'overdue') initial.push({ key: 'overdue', label: 'Overdue Opportunities' })
+const facets = ref<Facet[]>(initial)
 const groupBy = ref<'stage' | 'user' | 'month'>(forecast ? 'month' : 'stage')
 const has = (k: string) => facets.value.some((f) => f.key === k)
 function toggle(f: Facet) {
@@ -38,12 +43,15 @@ function toggle(f: Facet) {
 async function load() {
   const filters = ['type=opportunity']
   if (has('mine')) filters.push(`user_id=${session.uid}`)
+  if (has('team')) filters.push(`team_id=${teamId}`)
+  if (has('overdue')) filters.push('won_status=pending')
   if (has('lost')) filters.push('active=0', 'won_status=lost')
   else if (has('won')) filters.push('won_status=won')
   else if (has('open')) filters.push('won_status=pending')
   try {
     let rows = await api.list('crm.lead', q.value, filters)
     if (has('unassigned')) rows = rows.filter((r) => !r.user_id)
+    if (has('overdue')) { const today = new Date().toLocaleDateString('sv-SE'); rows = rows.filter((r) => r.date_deadline && r.date_deadline < today) }
     const acts = ['late', 'today', 'future'].filter(has).map((k) => ({ late: 'overdue', today: 'today', future: 'planned' })[k])
     if (acts.length) rows = rows.filter((r) => acts.includes(r.activity_state))
     leads.value = rows

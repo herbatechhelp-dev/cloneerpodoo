@@ -354,7 +354,8 @@ func seedCRM(tx *sql.Tx) {
 		{"Repeat order toko herbal", "", "", "", 3, 18500000, 4, 3, "1", "Product", "", nil, 0, -3, 0},
 		{"Kerja sama klinik kecantikan", "Klinik Ayu", "dr. Sari", "sari@klinikayu.example", nil, 54000000, 1, 0, "0", "Information", "Telepon perkenalan", 2, 0, 25, 0},
 	}
-	for _, l := range leads {
+	for i, l := range leads {
+		created := time.Now().AddDate(0, 0, -4*i).Format("2006-01-02 15:04:05") // history for the team dashboard graph
 		var user any
 		if l.user > 0 {
 			user = l.user
@@ -367,7 +368,7 @@ func seedCRM(tx *sql.Tx) {
 			date_deadline,color,active,won_status,date_open,create_date)
 			VALUES(?,'opportunity',?,?,?,?,?,?,?,1,?,?,?,?,1,'pending',?,?)`,
 			l.name, l.partner, l.partnerName, l.contact, l.email, l.revenue, l.stage, user, l.prio, l.tags, d(l.deadline), l.color,
-			nowStr(), nowStr())
+			created, created)
 		if err != nil {
 			panic(err)
 		}
@@ -390,6 +391,11 @@ func seedCRM(tx *sql.Tx) {
 			tx.Exec("UPDATE crm_lead SET probability=?, automated_probability=? WHERE id=?", p, p, id)
 		}
 	}
+	tx.Exec("UPDATE crm_lead SET team_id=2 WHERE user_id=8") // the pharmacy distribution team
+	// incoming leads not yet assigned (Leads menu, "Unassigned Leads" on the team dashboard)
+	q(`INSERT INTO crm_lead(name,type,partner_name,contact_name,email_from,expected_revenue,stage_id,team_id,priority,active,won_status,probability,create_date) VALUES
+		('Permintaan katalog produk','lead','Toko Herbal Sejahtera','Bu Rina','rina@herbalsejahtera.example',12000000,1,1,'0',1,'pending',10,?),
+		('Tanya harga grosir via website','lead','CV Sehat Alami','Pak Doni','doni@sehatalami.example',8000000,1,1,'0',1,'pending',10,?)`, nowStr(), nowStr())
 	// one lost opportunity, archived like in Odoo
 	q(`INSERT INTO crm_lead(name,type,partner_id,expected_revenue,stage_id,user_id,team_id,priority,active,won_status,probability,automated_probability,lost_reason_id,date_closed,create_date)
 		VALUES('Supply bahan baku kunyit','opportunity',2,45000000,2,3,1,'1',0,'lost',0,0,1,?,?)`, nowStr(), nowStr())
