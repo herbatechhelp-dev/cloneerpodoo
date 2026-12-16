@@ -193,8 +193,8 @@ func seed() {
 		(7,'Dusbox Vitameal','PM-DUS-VAB','consu',1,'none',13,18,0,1800,NULL,1,0,1,0),
 		(8,'Jasa Maklon','SRV-MAKLON','service',0,'none',10,17,15000000,0,9,NULL,1,0,0)`)
 	// BoMs: Ruahan (type 31) -> Primer (type 33) -> Finished good (type 32)
-	q(`INSERT INTO mrp_bom(id,product_tmpl_id,product_qty,product_uom_id,code,type,picking_type_id,consumption) VALUES
-		(1,2,100,22,'BOM-VAB-RUAHAN','normal',31,'warning'),(2,3,1000,18,'BOM-VAB-PRIMER','normal',33,'warning'),(3,1,100,18,'BOM-VAB','normal',32,'warning')`)
+	q(`INSERT INTO mrp_bom(id,product_tmpl_id,product_qty,product_uom_id,code,type,picking_type_id,consumption,produce_delay) VALUES
+		(1,2,100,22,'BOM-VAB-RUAHAN','normal',31,'warning',2),(2,3,1000,18,'BOM-VAB-PRIMER','normal',33,'warning',3),(3,1,100,18,'BOM-VAB','normal',32,'warning',2)`)
 	q(`INSERT INTO mrp_bom_line(bom_id,product_id,product_qty,product_uom_id) VALUES
 		(1,4,70,22),(1,5,30,22),(2,2,30,22),(2,6,1000,18),(3,3,1000,18),(3,7,100,18)`)
 	q(`INSERT INTO mrp_routing_workcenter(bom_id,name,workcenter_id,time_cycle) VALUES

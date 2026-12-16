@@ -284,6 +284,7 @@ func seedExtra(tx *sql.Tx) {
 		(5,1,'2026-12-22','2026-12-23',2,'Cuti akhir tahun','confirm'),(6,2,'2026-12-08','2026-12-08',1,'Sakit','validate')`)
 	seedTimeOff(tx)
 	seedReplenishment(tx)
+	seedMPS(tx)
 
 	// Maintenance
 	q(`INSERT INTO maintenance_team(id,name,color,active) VALUES (1,'Internal Maintenance',1,1)`)

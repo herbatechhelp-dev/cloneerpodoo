@@ -12,6 +12,7 @@ export default createRouter({
         { path: 'p/:path(.*)', component: () => import('./views/Placeholder.vue') },
         { path: 'v/employees', component: () => import('./views/EmployeeKanban.vue') },
         { path: 'v/departments', component: () => import('./views/DepartmentKanban.vue') },
+        { path: 'v/mps', component: () => import('./views/Mps.vue') },
         { path: 'v/replenishment', component: () => import('./views/Replenishment.vue') },
         { path: 'v/time-off', component: () => import('./views/TimeOffDashboard.vue') },
         { path: 'v/leave-balance', component: () => import('./views/LeaveBalance.vue') },

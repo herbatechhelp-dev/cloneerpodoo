@@ -65,6 +65,9 @@ export const api = {
   activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),
   activityUpdate: (aid: number, v: Row) => req('PUT', `/api/activity/${aid}`, v),
   activityCancel: (aid: number) => req('DELETE', `/api/activity/${aid}`),
+  mps: (period: string) => req<MpsData>('GET', `/api/mps?period=${period}`),
+  mpsCell: (id: number, body: { key: string; period: string; field: string; value: number }) => req<{ ok: boolean }>('POST', `/api/mps/${id}/cell`, body),
+  mpsReplenish: (ids: number[], period: string, n: number) => req<{ created: CreatedDoc[] }>('POST', '/api/mps/replenish', { ids, period, n }),
   replenishment: () => req<ReplenishmentData>('GET', '/api/replenishment'),
   replenishmentOrder: (ids: number[]) => req<{ created: CreatedDoc[] }>('POST', '/api/replenishment/order', { ids }),
   replenishmentScheduler: () => req<{ created: CreatedDoc[] }>('POST', '/api/replenishment/scheduler'),
@@ -125,3 +128,13 @@ export interface OpRow {
 }
 export interface ReplenishmentData { rows: OpRow[]; vendors: { id: number; name: string; product_id: number }[]; today: string }
 export interface CreatedDoc { model: string; id: number; name: string; rule?: string }
+export interface MpsCell {
+  key: string; starting: number; forecast: number; actual_demand: number; indirect: number; replenish: number
+  replenish_manual: boolean; incoming: number; safety: number; state: string; in_lead_time: boolean
+}
+export interface MpsRow {
+  id: number; product_id: number; product: string; default_code: string; uom: string; warehouse: string; warehouse_id: number
+  route: string; supplier_id: number; supplier: string; forecast_target_qty: number; min_to_replenish_qty: number; max_to_replenish_qty: number
+  replenish_trigger: string; lead_days: number; on_hand: number; parents: string[]; to_replenish: boolean; cells: MpsCell[]
+}
+export interface MpsData { period: string; periods: { key: string; label: string; sub?: string }[]; rows: MpsRow[]; today: string; can_write: boolean }

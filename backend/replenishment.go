@@ -291,7 +291,27 @@ func orderpointOrder(tx *sql.Tx, id int64, qty float64) (map[string]any, error) 
 	if qty <= 0 {
 		return nil, fmt.Errorf("nothing to order for %s", r.Product)
 	}
-	var res map[string]any
+	res, err := procure(tx, procureReq{ProductID: r.ProductID, Product: r.Product, Route: r.Route, SupplierID: r.SupplierID, LocationID: r.LocationID,
+		Qty: qty, Price: r.Price, LeadDays: r.LeadDays, Origin: r.Name})
+	if err != nil {
+		return nil, err
+	}
+	tx.Exec("UPDATE stock_warehouse_orderpoint SET qty_to_order_manual=0 WHERE id=?", id)
+	return res, nil
+}
+
+// procureReq is one replenishment: a purchase (RFQ line) or a manufacturing order.
+type procureReq struct {
+	ProductID, SupplierID, LocationID, LeadDays int64
+	Product, Route, Origin                      string
+	Qty, Price                                  float64
+	Date                                        time.Time // planned date; zero = now (+ lead time for purchases)
+	MergeFrom, MergeTo                          string    // when set, only a draft RFQ planned in [from, to) is reused
+}
+
+// procure creates the document: on "manufacture" an MO from the product's BoM, confirmed; on "buy"
+// a line added to the vendor's draft RFQ for the receipt type of the location (created if none).
+func procure(tx *sql.Tx, r procureReq) (map[string]any, error) {
 	switch r.Route {
 	case "manufacture":
 		bom, ok := bomFor(tx, r.ProductID)
@@ -302,9 +322,13 @@ func orderpointOrder(tx *sql.Tx, id int64, qty float64) (map[string]any, error) 
 		tx.QueryRow("SELECT b.picking_type_id, t.default_location_src_id, t.default_location_dest_id FROM mrp_bom b LEFT JOIN stock_picking_type t ON t.id=b.picking_type_id WHERE b.id=?", bom).Scan(&typ, &src, &dst)
 		t, _ := loadType(tx, typ.Int64)
 		name := nextName(tx, "mrp_production", t.prefix, 5, "")
+		start := now()
+		if !r.Date.IsZero() && r.Date.After(time.Now()) {
+			start = r.Date.Format(tsLayout)
+		}
 		mo, err := insertRow(tx, findModel("mrp.production"), map[string]any{
-			"priority": "0", "name": name, "date_start": now(), "product_id": r.ProductID, "product_qty": qty, "product_uom_id": productUom(tx, r.ProductID),
-			"bom_id": bom, "picking_type_id": typ.Int64, "location_src_id": src.Int64, "location_dest_id": dst.Int64, "origin": r.Name,
+			"priority": "0", "name": name, "date_start": start, "product_id": r.ProductID, "product_qty": r.Qty, "product_uom_id": productUom(tx, r.ProductID),
+			"bom_id": bom, "picking_type_id": typ.Int64, "location_src_id": src.Int64, "location_dest_id": dst.Int64, "origin": r.Origin,
 			"user_id": adminUser, "state": "draft", "create_date": now(),
 		})
 		if err != nil {
@@ -313,58 +337,66 @@ func orderpointOrder(tx *sql.Tx, id int64, qty float64) (map[string]any, error) 
 		if err := moConfirm(tx, mo, "draft"); err != nil {
 			return nil, err
 		}
-		res = map[string]any{"model": "mrp.production", "id": mo, "name": name}
-	default:
-		if r.SupplierID == 0 {
-			return nil, fmt.Errorf("no vendor for %s: add one on the product or the rule", r.Product)
-		}
-		typ := receiptTypeFor(tx, r.LocationID)
-		var po int64
-		var poName string
-		if tx.QueryRow("SELECT id, name FROM purchase_order WHERE partner_id=? AND picking_type_id=? AND state='draft' ORDER BY id DESC LIMIT 1", r.SupplierID, typ).Scan(&po, &poName) != nil {
-			poName = nextName(tx, "purchase_order", "PO-", 3, "/HERBATECH/%M/%Y")
-			lead := r.LeadDays
-			if lead <= 0 {
-				lead = 1
-			}
-			res2, err := tx.Exec(`INSERT INTO purchase_order(priority,name,partner_id,date_order,date_planned,picking_type_id,user_id,origin,amount_untaxed,amount_tax,amount_total,state,invoice_status)
-				VALUES('0',?,?,?,?,?,?,?,0,0,0,'draft','no')`, poName, r.SupplierID, now(), time.Now().AddDate(0, 0, int(lead)).Format(tsLayout), typ, adminUser, r.Name)
-			if err != nil {
-				return nil, err
-			}
-			po, _ = res2.LastInsertId()
-		} else {
-			tx.Exec("UPDATE purchase_order SET origin=CASE WHEN IFNULL(origin,'')='' THEN ? WHEN origin LIKE ? THEN origin ELSE origin||', '||? END WHERE id=?", r.Name, "%"+r.Name+"%", r.Name, po)
-		}
-		price := r.Price
-		var tax sql.NullInt64
-		var std float64
-		tx.QueryRow("SELECT supplier_taxes_id, IFNULL(standard_price,0) FROM product_template WHERE id=?", r.ProductID).Scan(&tax, &std)
-		if price == 0 {
-			price = std
-		}
-		var lineID int64
-		var have float64
-		if tx.QueryRow("SELECT id, product_qty FROM purchase_order_line WHERE order_id=? AND product_id=? LIMIT 1", po, r.ProductID).Scan(&lineID, &have) == nil {
-			u, t := lineAmounts(have+qty, price, tax.Int64)
-			tx.Exec("UPDATE purchase_order_line SET product_qty=?, price_subtotal=?, price_tax=? WHERE id=?", have+qty, u, t, lineID)
-		} else {
-			u, t := lineAmounts(qty, price, tax.Int64)
-			if _, err := tx.Exec(`INSERT INTO purchase_order_line(order_id,product_id,name,product_qty,qty_received,qty_invoiced,product_uom_id,price_unit,tax_id,price_subtotal,price_tax)
-				VALUES(?,?,?,?,0,0,?,?,?,?,?)`, po, r.ProductID, r.Product, qty, productUom(tx, r.ProductID), price, tax, u, t); err != nil {
-				return nil, err
-			}
-		}
-		tx.Exec(`UPDATE purchase_order SET amount_untaxed=(SELECT IFNULL(SUM(price_subtotal),0) FROM purchase_order_line WHERE order_id=?),
-			amount_tax=(SELECT IFNULL(SUM(price_tax),0) FROM purchase_order_line WHERE order_id=?) WHERE id=?`, po, po, po)
-		tx.Exec("UPDATE purchase_order SET amount_total=amount_untaxed+amount_tax WHERE id=?", po)
-		res = map[string]any{"model": "purchase.order", "id": po, "name": poName}
+		return map[string]any{"model": "mrp.production", "id": mo, "name": name}, nil
 	}
-	tx.Exec("UPDATE stock_warehouse_orderpoint SET qty_to_order_manual=0 WHERE id=?", id)
-	return res, nil
+	if r.SupplierID == 0 {
+		return nil, fmt.Errorf("no vendor for %s: add one on the product or the rule", r.Product)
+	}
+	typ := receiptTypeFor(tx, r.LocationID)
+	lead := r.LeadDays
+	if lead <= 0 {
+		lead = 1
+	}
+	planned := time.Now().AddDate(0, 0, int(lead))
+	if !r.Date.IsZero() && r.Date.After(planned) {
+		planned = r.Date
+	}
+	var po int64
+	var poName string
+	find := "SELECT id, name FROM purchase_order WHERE partner_id=? AND picking_type_id=? AND state='draft'"
+	args := []any{r.SupplierID, typ}
+	if r.MergeFrom != "" {
+		find += " AND date_planned>=? AND date_planned<?"
+		args = append(args, r.MergeFrom, r.MergeTo)
+	}
+	if tx.QueryRow(find+" ORDER BY id DESC LIMIT 1", args...).Scan(&po, &poName) != nil {
+		poName = nextName(tx, "purchase_order", "PO-", 3, "/HERBATECH/%M/%Y")
+		res2, err := tx.Exec(`INSERT INTO purchase_order(priority,name,partner_id,date_order,date_planned,picking_type_id,user_id,origin,amount_untaxed,amount_tax,amount_total,state,invoice_status)
+			VALUES('0',?,?,?,?,?,?,?,0,0,0,'draft','no')`, poName, r.SupplierID, now(), planned.Format(tsLayout), typ, adminUser, r.Origin)
+		if err != nil {
+			return nil, err
+		}
+		po, _ = res2.LastInsertId()
+	} else {
+		tx.Exec("UPDATE purchase_order SET origin=CASE WHEN IFNULL(origin,'')='' THEN ? WHEN origin LIKE ? THEN origin ELSE origin||', '||? END WHERE id=?", r.Origin, "%"+r.Origin+"%", r.Origin, po)
+	}
+	price := r.Price
+	var tax sql.NullInt64
+	var std float64
+	tx.QueryRow("SELECT supplier_taxes_id, IFNULL(standard_price,0) FROM product_template WHERE id=?", r.ProductID).Scan(&tax, &std)
+	if price == 0 {
+		price = std
+	}
+	var lineID int64
+	var have float64
+	if tx.QueryRow("SELECT id, product_qty FROM purchase_order_line WHERE order_id=? AND product_id=? LIMIT 1", po, r.ProductID).Scan(&lineID, &have) == nil {
+		u, t := lineAmounts(have+r.Qty, price, tax.Int64)
+		tx.Exec("UPDATE purchase_order_line SET product_qty=?, price_subtotal=?, price_tax=? WHERE id=?", have+r.Qty, u, t, lineID)
+	} else {
+		u, t := lineAmounts(r.Qty, price, tax.Int64)
+		if _, err := tx.Exec(`INSERT INTO purchase_order_line(order_id,product_id,name,product_qty,qty_received,qty_invoiced,product_uom_id,price_unit,tax_id,price_subtotal,price_tax)
+			VALUES(?,?,?,?,0,0,?,?,?,?,?)`, po, r.ProductID, r.Product, r.Qty, productUom(tx, r.ProductID), price, tax, u, t); err != nil {
+			return nil, err
+		}
+	}
+	tx.Exec(`UPDATE purchase_order SET amount_untaxed=(SELECT IFNULL(SUM(price_subtotal),0) FROM purchase_order_line WHERE order_id=?),
+		amount_tax=(SELECT IFNULL(SUM(price_tax),0) FROM purchase_order_line WHERE order_id=?) WHERE id=?`, po, po, po)
+	tx.Exec("UPDATE purchase_order SET amount_total=amount_untaxed+amount_tax WHERE id=?", po)
+	return map[string]any{"model": "purchase.order", "id": po, "name": poName}, nil
 }
 
-// runScheduler orders every automated, not snoozed rule below its minimum.
+// runScheduler orders every automated, not snoozed rule below its minimum, then the automated
+// Master Production Schedule lines (see mps.go).
 func runScheduler(tx *sql.Tx) ([]map[string]any, error) {
 	today := time.Now().Format(dayLayout)
 	var done []map[string]any
@@ -379,7 +411,8 @@ func runScheduler(tx *sql.Tx) ([]map[string]any, error) {
 		res["rule"] = r.Name
 		done = append(done, res)
 	}
-	return done, nil
+	mps, err := mpsAutoReplenish(tx)
+	return append(done, mps...), err
 }
 
 // ---- HTTP ----
