@@ -52,7 +52,7 @@ onMounted(async () => {
   const fs = ([] as string[]).concat((route.query.f as any) ?? []), fl = ([] as string[]).concat((route.query.fl as any) ?? [])
   facets.value = fs.map((f, i) => {
     const fld = meta.value?.fields.find((x) => x.name === f.split('=')[0])
-    return { filter: f, label: fl[i] ? `${fld?.label ?? ''}: ${fl[i]}` : filterLabel(f) }
+    return { filter: f, label: fl[i] ? (fld ? `${fld.label}: ${fl[i]}` : fl[i]) : filterLabel(f) }
   })
   await load()
 })

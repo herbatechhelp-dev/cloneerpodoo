@@ -65,6 +65,7 @@ export const api = {
   activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),
   activityUpdate: (aid: number, v: Row) => req('PUT', `/api/activity/${aid}`, v),
   activityCancel: (aid: number) => req('DELETE', `/api/activity/${aid}`),
+  mrpOverview: () => req<MrpCard[]>('GET', '/api/mrp-overview'),
   teamDashboard: () => req<TeamCard[]>('GET', '/api/team-dashboard'),
   activitySystray: () => req<{ model: string; name: string; overdue: number; today: number; planned: number; total: number }[]>('GET', '/api/activity-systray'),
   activityList: (model = '', all = false) => req<Row[]>('GET', `/api/activity-list?model=${encodeURIComponent(model)}${all ? '&all=1' : ''}`),
@@ -76,4 +77,9 @@ export interface TeamCard {
   id: number; name: string; leader: string; alias: string; color: number; use_leads: boolean; use_opportunities: boolean; invoiced_target: number
   members: string[]; open_opportunities?: TeamStat; overdue_opportunities?: TeamStat; unassigned_leads?: TeamStat; quotations?: TeamStat; to_invoice?: TeamStat
   invoiced?: number; graph?: { label: string; from: string; to: string; value: number }[]
+}
+export interface MrpCard {
+  id: number; name: string; warehouse: string
+  todo: number[]; waiting: number[]; late: number[]; in_progress: number[]; to_close: number[]; draft: number[]
+  graph: { label: string; late?: boolean; ids: number[] }[]
 }
