@@ -180,45 +180,8 @@ func list(w http.ResponseWriter, r *http.Request) {
 	if deny(w, e.check(md, 0, "read")) {
 		return
 	}
-	q := "SELECT * FROM " + table(md.Name)
-	args := []any{}
-	conds := []string{}
-	if where, a := e.ruleSQL(md, "read"); where != "" {
-		conds = append(conds, "("+where+")")
-		args = append(args, a...)
-	}
-	if s := r.URL.Query().Get("q"); s != "" {
-		conds = append(conds, md.NameField+" LIKE ?")
-		args = append(args, "%"+s+"%")
-	}
-	// filters: f_<field>=a,b  ->  field IN (a,b); field must exist on the model
-	for k, v := range r.URL.Query() {
-		fn, ok := strings.CutPrefix(k, "f_")
-		fn, neg := strings.CutSuffix(fn, "!") // f_<field>!=a,b -> NOT IN; f_<field>!= -> is set
-		if !ok || len(v) == 0 || (fn != "id" && !hasField(md, fn)) {
-			continue
-		}
-		if neg && v[0] == "" {
-			conds = append(conds, "IFNULL("+fn+",'')<>''")
-			continue
-		}
-		parts := strings.Split(v[0], ",")
-		op := " IN ("
-		if neg {
-			op = " NOT IN ("
-		}
-		conds = append(conds, fn+op+strings.TrimRight(strings.Repeat("?,", len(parts)), ",")+")")
-		for _, p := range parts {
-			args = append(args, p)
-		}
-	}
-	// archived records are hidden unless asked for (Odoo's active_test)
-	if hasField(md, "active") && r.URL.Query().Get("f_active") == "" {
-		conds = append(conds, "IFNULL(active,1)=1")
-	}
-	if len(conds) > 0 {
-		q += " WHERE " + strings.Join(conds, " AND ")
-	}
+	where, args := listWhere(md, e, r)
+	q := "SELECT * FROM " + table(md.Name) + where
 	q += " ORDER BY id DESC LIMIT 2000"
 	rows, err := db.Query(q, args...)
 	if err != nil {
@@ -413,6 +376,7 @@ func main() {
 		}
 	}))
 	mux.HandleFunc("GET /api/models/{model}", auth(list))
+	mux.HandleFunc("GET /api/group/{model}", auth(groupHandler))
 	mux.HandleFunc("GET /api/models/{model}/{id}", auth(get))
 	mux.HandleFunc("POST /api/models/{model}", auth(create))
 	mux.HandleFunc("PUT /api/models/{model}/{id}", auth(update))
@@ -433,4 +397,47 @@ func main() {
 	}
 	fmt.Println("listening on :" + port)
 	log.Fatal(http.ListenAndServe(":"+port, mux))
+}
+
+// listWhere builds the WHERE clause shared by list and group (record rules, search, f_ filters, active).
+func listWhere(md *Model, e *Env, r *http.Request) (string, []any) {
+	args := []any{}
+	conds := []string{}
+	if where, a := e.ruleSQL(md, "read"); where != "" {
+		conds = append(conds, "("+where+")")
+		args = append(args, a...)
+	}
+	if s := r.URL.Query().Get("q"); s != "" {
+		conds = append(conds, md.NameField+" LIKE ?")
+		args = append(args, "%"+s+"%")
+	}
+	// filters: f_<field>=a,b  ->  field IN (a,b); field must exist on the model
+	for k, v := range r.URL.Query() {
+		fn, ok := strings.CutPrefix(k, "f_")
+		fn, neg := strings.CutSuffix(fn, "!") // f_<field>!=a,b -> NOT IN; f_<field>!= -> is set
+		if !ok || len(v) == 0 || (fn != "id" && !hasField(md, fn)) {
+			continue
+		}
+		if neg && v[0] == "" {
+			conds = append(conds, "IFNULL("+fn+",'')<>''")
+			continue
+		}
+		parts := strings.Split(v[0], ",")
+		op := " IN ("
+		if neg {
+			op = " NOT IN ("
+		}
+		conds = append(conds, fn+op+strings.TrimRight(strings.Repeat("?,", len(parts)), ",")+")")
+		for _, p := range parts {
+			args = append(args, p)
+		}
+	}
+	// archived records are hidden unless asked for (Odoo's active_test)
+	if hasField(md, "active") && r.URL.Query().Get("f_active") == "" {
+		conds = append(conds, "IFNULL(active,1)=1")
+	}
+	if len(conds) == 0 {
+		return "", args
+	}
+	return " WHERE " + strings.Join(conds, " AND "), args
 }

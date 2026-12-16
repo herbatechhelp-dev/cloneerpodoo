@@ -3,6 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Field, type ModelMeta, type Row } from '../api'
 import { badge, display, isMoney } from '../format'
+import { parseCtx } from '../pivot'
+import PivotView from './PivotView.vue'
+import GraphView from './GraphView.vue'
 
 const route = useRoute(), router = useRouter()
 const model = route.params.model as string
@@ -11,7 +14,9 @@ const PAGE = 80
 
 const meta = ref<ModelMeta>(), rows = ref<Row[]>([])
 const q = ref(''), panel = ref(false), gear = ref(false)
-const view = ref<'list' | 'kanban'>((sessionStorage.getItem('view:' + model) as any) || 'list')
+type ViewType = 'list' | 'kanban' | 'pivot' | 'graph'
+const view = ref<ViewType>((route.query.view as ViewType) || (sessionStorage.getItem('view:' + model) as ViewType) || 'list')
+const searched = ref('') // the search text actually applied (pivot/graph follow it)
 const offset = ref(0)
 const selected = ref<Set<number>>(new Set())
 const groupBy = ref('')
@@ -30,7 +35,10 @@ function filterLabel(f: string) {
   const vals = v.split(',').map((x) => fld.options?.find((o) => o.value === x)?.label ?? x)
   return vals.join(' or ')
 }
+const facetFilters = computed(() => facets.value.map((f) => f.filter))
+const ctx = computed(() => meta.value ? parseCtx(route.query.ctx as string, meta.value) : null)
 async function load() {
+  searched.value = q.value
   rows.value = await api.list(model, q.value, facets.value.map((f) => f.filter))
   offset.value = 0
   selected.value = new Set()
@@ -38,8 +46,12 @@ async function load() {
 }
 onMounted(async () => {
   meta.value = await api.meta(model)
-  const f = route.query.f as string | undefined
-  if (f) facets.value = [{ label: filterLabel(f), filter: f }]
+  // f may repeat (drill-down from pivot/graph); fl carries the group labels for the facets
+  const fs = ([] as string[]).concat((route.query.f as any) ?? []), fl = ([] as string[]).concat((route.query.fl as any) ?? [])
+  facets.value = fs.map((f, i) => {
+    const fld = meta.value?.fields.find((x) => x.name === f.split('=')[0])
+    return { filter: f, label: fl[i] ? `${fld?.label ?? ''}: ${fl[i]}` : filterLabel(f) }
+  })
   await load()
 })
 
@@ -110,7 +122,12 @@ const m2oFirst = computed(() => meta.value?.fields.find((f) => f.type === 'many2
 const moneyField = computed(() => meta.value?.fields.find((f) => isMoney(f) && f.inList) ?? meta.value?.fields.find((f) => f.type === 'float' && f.inList))
 const dateField = computed(() => meta.value?.fields.find((f) => f.type === 'date' && f.inList))
 
-function setView(v: 'list' | 'kanban') { view.value = v; sessionStorage.setItem('view:' + model, v) }
+function setView(v: ViewType) { view.value = v; sessionStorage.setItem('view:' + model, v) }
+// drill-down from a pivot cell / graph mark: the list of those records
+function drill(fs: string[], labels: string[]) {
+  const base = facets.value.map((f) => f.filter)
+  router.push({ path: route.path, query: { t: title || meta.value?.label, view: 'list', f: [...base, ...fs], fl: [...base.map(() => ''), ...labels] } })
+}
 function open(id: number | string) {
   const fs = facets.value.map((f) => f.filter).filter((f) => !f.split('=')[1].includes(','))
   const d = id === 'new' && fs.length ? { d: fs[0] } : {}
@@ -178,11 +195,15 @@ function exportCsv() {
       <div class="switch">
         <button class="btn" :class="{ on: view === 'list' }" title="List" @click="setView('list')">☰</button>
         <button class="btn" :class="{ on: view === 'kanban' }" title="Kanban" @click="setView('kanban')">▥</button>
+        <button class="btn" :class="{ on: view === 'pivot' }" title="Pivot" @click="setView('pivot')">▦</button>
+        <button class="btn" :class="{ on: view === 'graph' }" title="Graph" @click="setView('graph')">📊</button>
       </div>
     </div>
     <div v-if="msg" class="alert">{{ msg }}</div>
 
-    <div v-if="view === 'list'" class="scroll">
+    <PivotView v-if="view === 'pivot' && ctx" :meta="meta" :filters="facetFilters" :q="searched" :ctx="ctx" @drill="drill" />
+    <GraphView v-else-if="view === 'graph' && ctx" :meta="meta" :filters="facetFilters" :q="searched" :ctx="ctx" @drill="drill" />
+    <div v-else-if="view === 'list'" class="scroll">
       <table class="list">
         <thead><tr>
           <th class="cb"><input type="checkbox" @change="toggleAll" :checked="selected.size > 0 && selected.size === page.length" /></th>

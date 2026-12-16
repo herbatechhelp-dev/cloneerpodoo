@@ -9,3 +9,8 @@ frontend/dist/
 # local settings / secrets
 .claude/settings.local.json
 .env
+
+# SQLite journals
+*.db-journal
+*.db-wal
+*.db-shm

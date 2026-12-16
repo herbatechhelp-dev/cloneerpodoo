@@ -4,6 +4,7 @@ export interface Field {
   options?: Option[]; required?: boolean; inList?: boolean; inverse?: string; readonly?: boolean; computed?: boolean; priceFrom?: string
   page?: string; widget?: string; columns?: string[]; right?: boolean; listOnly?: boolean; if?: string; default?: string; section?: string
 }
+export interface GroupRow { keys: (string | number | null)[]; labels: string[]; sums: Record<string, number>; count: number }
 export interface Button { name: string; label: string; states: string[]; primary?: boolean; if?: string; wizard?: string }
 export interface ModelMeta {
   name: string; label: string; nameField: string; fields: Field[]
@@ -12,7 +13,7 @@ export interface ModelMeta {
   access?: { read: boolean; write: boolean; create: boolean; unlink: boolean }
   stage?: string; ribbon?: string
 }
-export interface Menu { name: string; model?: string; filter?: string; view?: string; res?: string; icon?: string; color?: string; children?: Menu[] }
+export interface Menu { name: string; model?: string; filter?: string; view?: string; mode?: string; ctx?: string; res?: string; icon?: string; color?: string; children?: Menu[] }
 export interface Session { uid: number; user: string; company: string; isAdmin: boolean; isPortal: boolean; debug: boolean; canDebug: boolean }
 export type Row = Record<string, any>
 
@@ -53,6 +54,10 @@ export const api = {
     variation: { account: string; debit?: number; credit?: number }[]; variationTotal: number; ending: { account: string; value: number }[]; endingTotal: number; posted?: string }>('GET', `/api/stock-closing?date=${date}`),
   postStockClosing: (date: string) => req<{ entry: string }>('POST', '/api/stock-closing', { date }),
   collectionAction: (m: string, name: string) => req<{ ok: boolean }>('POST', `/api/models/${m}/action/${name}`),
+  group: (m: string, groupby: string[], measures: string[], fs: string[] = [], q = '') => {
+    const extra = fs.map((f) => { const i = f.indexOf('='); return `&f_${f.slice(0, i)}=${encodeURIComponent(f.slice(i + 1))}` }).join('')
+    return req<GroupRow[]>('GET', `/api/group/${m}?groupby=${encodeURIComponent(groupby.join(','))}&measures=${encodeURIComponent(measures.join(','))}&q=${encodeURIComponent(q)}${extra}`)
+  },
   activities: (m: string, id: string | number) => req<Row[]>('GET', `/api/activities/${m}/${id}`),
   schedule: (m: string, id: string | number, v: Row) => req<{ id: number }>('POST', `/api/activities/${m}/${id}`, v),
   activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),

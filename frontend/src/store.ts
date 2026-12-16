@@ -41,6 +41,7 @@ export function menuLink(app: string, item: Menu, path: string[]) {
   const a = encodeURIComponent(app)
   if (item.view) return `/a/${a}/v/${item.view}`
   if (item.model) return `/a/${a}/m/${item.model}?t=${encodeURIComponent(item.name)}` + (item.filter ? `&f=${encodeURIComponent(item.filter)}` : '')
+    + (item.mode ? `&view=${item.mode}&ctx=${encodeURIComponent(item.ctx ?? '')}` : '')
   return `/a/${a}/p/${encodeURIComponent(path.join(' / '))}` + (item.res ? `?res=${encodeURIComponent(item.res)}` : '')
 }
 export function flatMenus(): MenuHit[] {

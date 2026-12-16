@@ -10,6 +10,8 @@ type Menu struct {
 	Model    string `json:"model,omitempty"`
 	Filter   string `json:"filter,omitempty"` // e.g. "state=draft,sent"
 	View     string `json:"view,omitempty"`   // custom client view instead of list
+	Mode     string `json:"mode,omitempty"`   // default view of the action: pivot / graph
+	Ctx      string `json:"ctx,omitempty"`    // pivot/graph defaults: rows=..&cols=..&measures=..&chart=bar
 	Res      string `json:"res,omitempty"`    // Odoo model of a not-yet-implemented menu
 	Icon     string `json:"icon,omitempty"`
 	Color    string `json:"color,omitempty"`
@@ -26,6 +28,10 @@ func app(name, icon, color string, children ...Menu) Menu {
 	return Menu{Name: name, Icon: icon, Color: color, Children: children}
 }
 func (mn Menu) G(groups ...int) Menu { mn.Groups = groups; return mn }
+
+// P / Gr open the action in pivot / graph view with the given defaults (Odoo view_mode + context).
+func (mn Menu) P(ctx string) Menu  { mn.Mode, mn.Ctx = "pivot", ctx; return mn }
+func (mn Menu) Gr(ctx string) Menu { mn.Mode, mn.Ctx = "graph", ctx; return mn }
 
 // group ids used below (see security.go)
 const (
@@ -64,7 +70,7 @@ var Menus = []Menu{
 		m("Sales", mv("My Pipeline", "crm-pipeline"), mv("My Activities", "activities?model=crm.lead").G(gSaleOwn), mf("My Quotations", "sale.order", "state=draft,sent"),
 			mm("Teams", "crm.team"), mm("Customers", "res.partner")),
 		mf("Leads", "crm.lead", "type=lead").G(gLeadMenu),
-		m("Reporting", mv("Forecast", "crm-pipeline?group=forecast"), mv("Pipeline", "crm-pipeline?group=stage&all=1"), mm("Leads", "crm.lead"),
+		m("Reporting", mv("Forecast", "crm-pipeline?group=forecast"), mf("Pipeline", "crm.lead", "type=opportunity").Gr("rows=stage_id&measures=__count&chart=bar"), mm("Leads", "crm.lead").P("rows=user_id&cols=stage_id&measures=expected_revenue,__count"),
 			mv("Activities", "activities?model=crm.lead&all=1")).G(gSaleOwn),
 		m("Configuration", settingsMenu(),
 			mm("Sales Teams", "crm.team"), x("Teams Members", "crm.team.member").G(gTechnical),
@@ -77,7 +83,7 @@ var Menus = []Menu{
 		m("My Time", mm("Dashboard", "hr.leave"), mm("My Time Off", "hr.leave"), x("My Allocations", "hr.leave.allocation")),
 		x("Overview", "hr.leave.report.calendar"),
 		m("Management", mf("Time Off", "hr.leave", "state=confirm"), x("Allocations", "hr.leave.allocation")).G(gLeaveResp),
-		m("Reporting", mm("by Employee", "hr.leave"), mm("by Type", "hr.leave"), x("Balance", "hr.leave.employee.type.report").G(gLeaveAdmin)).G(gLeaveOfficer),
+		m("Reporting", mm("by Employee", "hr.leave").P("rows=employee_id&cols=holiday_status_id&measures=number_of_days"), mm("by Type", "hr.leave").Gr("rows=holiday_status_id&measures=number_of_days&chart=pie"), x("Balance", "hr.leave.employee.type.report").G(gLeaveAdmin)).G(gLeaveOfficer),
 		m("Configuration", mm("Time Off Types", "hr.leave.type"), x("Accrual Plans", "hr.leave.accrual.plan"), x("Public Holidays", "resource.calendar.leaves"),
 			x("Mandatory Days", "hr.leave.mandatory.day"), mm("Activity Types", "mail.activity.type").G(gTechnical)).G(gLeaveAdmin)).G(gUser),
 
@@ -99,7 +105,7 @@ var Menus = []Menu{
 			mm("Sales Teams", "crm.team").G(gSaleAdmin), mm("Customers", "res.partner").G(gSaleOwn)),
 		m("To Invoice", mf("Orders to Invoice", "sale.order", "invoice_status=to invoice"), mf("Orders to Upsell", "sale.order", "invoice_status=upselling")).G(gSaleOwn),
 		m("Products", mm("Products", "product.template"), mm("Product Variants", "product.template").G(gVariants), mm("Pricelists", "product.pricelist").G(gPricelist)).G(gSaleOwn),
-		m("Reporting", mf("Sales", "sale.order", "state=sale"), mf("Salespersons", "sale.order", "state=sale"), mm("Products", "sale.order.line"), mf("Customers", "sale.order", "state=sale")).G(gSaleAdmin),
+		m("Reporting", mf("Sales", "sale.order", "state=sale").Gr("rows=date_order:month&measures=amount_untaxed&chart=bar"), mf("Salespersons", "sale.order", "state=sale").Gr("rows=user_id&measures=amount_untaxed&chart=bar"), mm("Products", "sale.order.line").P("rows=product_id&measures=product_uom_qty,price_subtotal"), mf("Customers", "sale.order", "state=sale").P("rows=partner_id&cols=date_order:month&measures=amount_untaxed")).G(gSaleAdmin),
 		m("Configuration", settingsMenu(), mm("Sales Teams", "crm.team"),
 			m("Sales Orders", x("Quotation Templates", "sale.order.template").G(gQuotationTpl), x("Headers/Footers", "quotation.document"), mm("Tags", "crm.tag")),
 			m("Products", mm("Attributes", "product.attribute").G(gVariants), x("Combo Choices", "product.combo"), mm("Categories", "product.category"),
@@ -144,7 +150,7 @@ var Menus = []Menu{
 			m("Partner Reports", mv("Partner Ledger", "report/partner-ledger").G(gAccReadonly, gInvBanks), mv("Aged Receivable", "report/aged-receivable").G(gAccReadonly, gInvBanks),
 				mv("Aged Payable", "report/aged-payable").G(gAccReadonly, gInvBanks)),
 			m("Taxes & Fiscal", x("Tax Report", "account.report").G(gAccReadonly, gInvBanks)),
-			m("Management", mf("Invoice Analysis", "account.move", "state=posted"), x("Analytic Report", "account.analytic.line").G(gAnalytic),
+			m("Management", mf("Invoice Analysis", "account.move", "state=posted").Gr("rows=invoice_date:month&measures=amount_untaxed&chart=line"), x("Analytic Report", "account.analytic.line").G(gAnalytic),
 				x("Executive Summary", "account.report").G(gAccReadonly, gInvBanks), x("Budget Report", "budget.report").G(gAccReadonly), x("Product Margins", "product.margin"))).G(gInvoicing, gAccReadonly),
 		m("Configuration", settingsMenu(),
 			m("Accounting", mm("Chart of Accounts", "account.account").G(gAccReadonly), mm("Taxes", "account.tax"), mm("Journals", "account.journal").G(gAccAdmin),
@@ -164,7 +170,7 @@ var Menus = []Menu{
 
 	app("Project", "✓", "#e0457b", mm("Projects", "project.project"),
 		m("Tasks", mm("My Tasks", "project.task"), mm("All Tasks", "project.task")),
-		m("Reporting", mm("Tasks Analysis", "project.task"), x("Customer Ratings", "rating.rating")),
+		m("Reporting", mm("Tasks Analysis", "project.task").P("rows=project_id&cols=state&measures=__count,allocated_hours"), x("Customer Ratings", "rating.rating")),
 		m("Configuration", settingsMenu(), mm("Projects", "project.project"), x("Project Stages", "project.project.stage").G(gProjStages),
 			x("Task Stages", "project.task.type").G(gTechnical), x("Tags", "project.tags"), mm("Activity Types", "mail.activity.type"),
 			x("Activity Plans", "mail.activity.plan"), x("Project Roles", "project.role")).G(gProjAdmin)).G(gProjUser, gProjAdmin),
@@ -182,7 +188,7 @@ var Menus = []Menu{
 	app("Purchase", "💳", "#8e5ea2",
 		m("Orders", mf("Requests for Quotation", "purchase.order", "state=draft,sent,cancel"), mf("Purchase Orders", "purchase.order", "state=purchase"), mm("Vendors", "res.partner")),
 		m("Products", mm("Products", "product.template"), mm("Product Variants", "product.template").G(gVariants)),
-		m("Reporting", mf("Purchase", "purchase.order", "state=purchase").G(gPurchAdmin)).G(gPurchAdmin),
+		m("Reporting", mf("Purchase", "purchase.order", "state=purchase").Gr("rows=date_order:month&measures=amount_untaxed&chart=bar").G(gPurchAdmin)).G(gPurchAdmin),
 		m("Configuration", settingsMenu(), x("Vendor Pricelists", "product.supplierinfo"),
 			m("Products", mm("Attributes", "product.attribute").G(gVariants), mm("Categories", "product.category"), mm("Units & Packagings", "uom.uom").G(gUom))).G(gPurchAdmin)).G(gPurchUser, gPurchAdmin),
 
@@ -198,7 +204,7 @@ var Menus = []Menu{
 		m("Products", mm("Products", "product.template"), mm("Product Variants", "product.template").G(gVariants),
 			mm("Lots / Serial Numbers", "stock.lot").G(gLots), x("Packages", "stock.package").G(gPackages)),
 		m("Reporting", mm("Stock", "stock.quant"), mm("Locations", "stock.location").G(gOwners, gMultiLoc, gTechnical), mf("Moves History", "stock.move", "state=done"),
-			mm("Moves Analysis", "stock.move").G(gTechnical), x("Performance", "stock.report").G(gTechnical), mm("Valuation", "stock.valuation.layer")).G(gStockAdmin),
+			mm("Moves Analysis", "stock.move").P("rows=product_id&cols=state&measures=product_uom_qty").G(gTechnical), x("Performance", "stock.report").G(gTechnical), mm("Valuation", "stock.valuation.layer")).G(gStockAdmin),
 		m("Configuration", settingsMenu(),
 			m("Warehouse Management", mm("Warehouses", "stock.warehouse"), mm("Operations Types", "stock.picking.type"), mm("Locations", "stock.location").G(gMultiLoc),
 				mm("Routes", "stock.route").G(gRoutes), x("Rules", "stock.rule").G(gRoutes), x("Storage Categories", "stock.storage.category").G(gMultiLoc),
@@ -225,7 +231,7 @@ var Menus = []Menu{
 		m("Quality Control", mf("Antrean QC Batch (PRD)", "quality.check", "quality_state=none"), x("Master Spesifikasi QC (PRD)", "x_qc_spec"),
 			mm("Control Points", "quality.point").G(gQcAdmin), mm("Quality Checks", "quality.check"), mm("Quality Alerts", "quality.alert")),
 		m("Products", mm("Products", "product.template"), mm("Product Variants", "product.template").G(gVariants), mm("Lots/Serial Numbers", "stock.lot").G(gLots)),
-		m("Reporting", mf("Quality Check Analysis", "quality.check", "quality_state=pass,fail"), mm("Quality Alerts Analysis", "quality.alert")).G(gQcAdmin),
+		m("Reporting", mf("Quality Check Analysis", "quality.check", "quality_state=pass,fail").Gr("rows=quality_state&measures=__count&chart=pie"), mm("Quality Alerts Analysis", "quality.alert").P("rows=team_id&cols=stage&measures=__count")).G(gQcAdmin),
 		m("Configuration", mm("Quality Teams", "quality.alert.team"), x("Quality Alert Stages", "quality.alert.stage").G(gTechnical),
 			x("Quality Worksheet Templates", "worksheet.template").G(gQcAdmin), x("Quality Tags", "quality.tag").G(gTechnical),
 			x("Quality Spreadsheet Templates", "quality.spreadsheet.template")).G(gQcAdmin)).G(gQcUser),
@@ -234,7 +240,7 @@ var Menus = []Menu{
 		mm("Dashboard", "maintenance.team").G(gMaintenance, gUser),
 		m("Maintenance", mm("Maintenance Requests", "maintenance.request"), mm("Maintenance Calendar", "maintenance.request")).G(gMaintenance, gUser),
 		m("Equipment", mm("Work Centers", "mrp.workcenter").G(gWorkorders), mm("Machines & Tools", "maintenance.equipment")).G(gMaintenance, gUser),
-		m("Reporting", mm("Maintenance Requests Analysis", "maintenance.request"), x("Overall Equipment Effectiveness (OEE)", "mrp.workcenter.productivity"),
+		m("Reporting", mm("Maintenance Requests Analysis", "maintenance.request").Gr("rows=stage&measures=__count&chart=bar"), x("Overall Equipment Effectiveness (OEE)", "mrp.workcenter.productivity"),
 			x("Losses Analysis", "mrp.workcenter.productivity")),
 		m("Configuration", settingsMenu(), mm("Maintenance Teams", "maintenance.team"), mm("Equipment Categories", "maintenance.equipment.category"),
 			x("Maintenance Stages", "maintenance.stage").G(gTechnical), mm("Activity Types", "mail.activity.type").G(gTechnical)).G(gMaintenance)),
@@ -244,7 +250,7 @@ var Menus = []Menu{
 		m("Configuration", mm("Settings", "res.company").G(gSignAdmin), x("Fields", "sign.item.type").G(gTechnical), x("Tags", "sign.template.tag").G(gSignAdmin))).G(gSignUser),
 
 	app("Employees", "👥", "#8f5fe8", mm("Employees", "hr.employee").G(gEmpOfficer), mm("Directory", "hr.employee"), mm("Departments", "hr.department").G(gEmpOfficer, gUser),
-		m("Reporting", mm("Employees", "hr.employee")).G(gEmpOfficer),
+		m("Reporting", mm("Employees", "hr.employee").Gr("rows=department_id&measures=__count&chart=bar")).G(gEmpOfficer),
 		m("Configuration", settingsMenu(),
 			m("Employee", x("Offboarding", "mail.activity.plan").G(gEmpAdmin), x("Work Locations", "hr.work.location"), x("Working Schedules", "resource.calendar"),
 				x("Departure Reasons", "hr.departure.reason"), x("Tags", "hr.employee.category").G(gTechnical)).G(gEmpOfficer),
