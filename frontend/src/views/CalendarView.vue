@@ -8,7 +8,9 @@ import { api, type ModelMeta, type Row } from '../api'
 import { display } from '../format'
 import { SERIES } from '../pivot'
 
-const props = defineProps<{ meta: ModelMeta; filters: string[]; q: string }>()
+// marks: optional day highlights (yyyy-mm-dd → label), e.g. public holidays / mandatory days in Time Off
+const props = defineProps<{ meta: ModelMeta; filters: string[]; q: string; marks?: Record<string, { label: string; kind: string }> }>()
+const markOf = (d: Date) => props.marks?.[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`]
 const route = useRoute(), router = useRouter()
 const model = props.meta.name
 const spec = props.meta.calendar!
@@ -253,9 +255,9 @@ const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
       <!-- month -->
       <div v-if="scale === 'month'" class="month">
         <div v-for="w in WD" :key="w" class="mhd">{{ w }}</div>
-        <div v-for="d in days" :key="d.getTime()" class="cell" :class="{ out: d.getMonth() !== cursor.getMonth(), td: sameDay(d, today), over: overKey === 'm' + d.getTime() }"
+        <div v-for="d in days" :key="d.getTime()" class="cell" :class="[{ out: d.getMonth() !== cursor.getMonth(), td: sameDay(d, today), over: overKey === 'm' + d.getTime() }, markOf(d) ? 'mk-' + markOf(d)!.kind : '']"
           @click.self="newAt(d, true)" @dragover.prevent="overKey = 'm' + d.getTime()" @drop.prevent="dropTo(d, true)">
-          <div class="dn" @click="cursor = d; scale = 'day'"><span>{{ d.getDate() }}</span></div>
+          <div class="dn" @click="cursor = d; scale = 'day'"><span>{{ d.getDate() }}</span><em v-if="markOf(d)" class="mk" :title="markOf(d)!.label">{{ markOf(d)!.label }}</em></div>
           <div v-for="ev in dayEvents(d).slice(0, 3)" :key="ev.id" class="ev" :class="{ allday: ev.allDay }" :style="{ '--c': ev.color, background: ev.allDay ? bg(ev.color) : undefined }"
             :draggable="canWrite" @dragstart="dragged = ev" @dragend="dragged = null; overKey = ''" @click.stop="openPop(ev, $event)">
             <i v-if="!ev.allDay" class="bul" /><b v-if="!ev.allDay">{{ hm(ev.start) }}</b> {{ ev.title }}<small v-if="ev.sub"> · {{ ev.sub }}</small>
@@ -269,7 +271,7 @@ const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         <div class="thead" :style="{ gridTemplateColumns: `56px repeat(${days.length}, 1fr)` }">
           <div />
           <div v-for="d in days" :key="d.getTime()" class="dh" :class="{ td: sameDay(d, today) }" @click="cursor = d; scale = 'day'">
-            <span>{{ d.toLocaleDateString('en-US', { weekday: 'short' }) }}</span><b>{{ d.getDate() }}</b></div>
+            <span>{{ d.toLocaleDateString('en-US', { weekday: 'short' }) }}</span><b>{{ d.getDate() }}</b><em v-if="markOf(d)" class="mk" :class="'k-' + markOf(d)!.kind">{{ markOf(d)!.label }}</em></div>
           <div class="adl">All day</div>
           <div v-for="d in days" :key="'a' + d.getTime()" class="ad" :class="{ over: overKey === 'a' + d.getTime() }" @click.self="newAt(d, true)"
             @dragover.prevent="overKey = 'a' + d.getTime()" @drop.prevent="dropTo(d, true)">
@@ -345,6 +347,9 @@ const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 .month { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 28px repeat(6, 1fr); overflow: auto; min-height: 0; }
 .mhd { font-size: 12px; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; }
 .cell { border-right: 1px solid #ffffff0d; border-bottom: 1px solid #ffffff0d; padding: 2px 4px 4px; min-height: 96px; display: flex; flex-direction: column; gap: 2px; cursor: cell; overflow: hidden; }
+.cell.mk-holiday { background: repeating-linear-gradient(135deg, #ffffff07 0 6px, transparent 6px 12px); } .cell.mk-mandatory { box-shadow: inset 0 3px 0 var(--danger); background: #e0525210; }
+.mk { display: block; font-style: normal; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cell.mk-mandatory .mk, .mk.k-mandatory { color: var(--danger); }
+.dn { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; min-width: 0; }
 .cell.out { background: #ffffff05; } .cell.out .dn { color: #55555f; } .cell.over { background: #19d3c114; }
 .dn { text-align: right; font-size: 12px; color: var(--muted); padding: 2px; cursor: pointer; } .dn span { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; }
 .dn:hover span { background: var(--hover); } .cell.td .dn span { background: var(--primary); color: #fff; font-weight: 700; }

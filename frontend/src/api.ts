@@ -65,6 +65,8 @@ export const api = {
   activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),
   activityUpdate: (aid: number, v: Row) => req('PUT', `/api/activity/${aid}`, v),
   activityCancel: (aid: number) => req('DELETE', `/api/activity/${aid}`),
+  timeOffDashboard: (employee?: number) => req<TimeOffDashboard>('GET', `/api/time-off-dashboard${employee ? `?employee=${employee}` : ''}`),
+  leaveBalance: () => req<LeaveBalance>('GET', '/api/leave-balance'),
   shopFloor: () => req<ShopFloorData>('GET', '/api/shop-floor'),
   shopFloorOp: (id: number, op: string, employee: number) => req<{ ok: boolean }>('POST', `/api/shop-floor/${id}/${op}`, { employee_id: employee }),
   mrpOverview: () => req<MrpCard[]>('GET', '/api/mrp-overview'),
@@ -96,4 +98,18 @@ export interface ShopFloorData {
   orders: SfOrder[]
   employees: { id: number; name: string; job: string; department: string; mine?: boolean }[]
   server_now: string
+}
+export interface TimeOffDashboard {
+  employee: { id: number; name: string }
+  employees: { id: number; name: string }[]
+  officer: boolean
+  cards: { type_id: number; name: string; color: number; requires_allocation: boolean; allocated: number; taken: number; planned: number; available: number; valid_until?: string; accrual?: boolean }[]
+  holidays: { name: string; date_from: string; date_to: string }[]
+  mandatory: { name: string; date_from: string; date_to: string }[]
+  to_approve: number
+  allocations_to_approve: number
+}
+export interface LeaveBalance {
+  types: { id: number; name: string }[]
+  lines: { id: number; name: string; department: string; cells: Record<string, { allocated: number; taken: number; planned: number; left: number }> }[]
 }

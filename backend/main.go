@@ -264,6 +264,10 @@ func create(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, 400, map[string]string{"error": err.Error()})
 		return
 	}
+	if err := checkConstraints(md, e, 0, in); err != nil {
+		jsonOut(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
 	names, vals := values(md, in)
 	if len(names) == 0 {
 		jsonOut(w, 400, map[string]string{"error": "no fields"})
@@ -309,6 +313,10 @@ func update(w http.ResponseWriter, r *http.Request) {
 	stripReadonly(md, in)
 	passwordInput(md, in)
 	before := snapshot(md, idn)
+	if err := checkConstraints(md, envOf(r), idn, in); err != nil {
+		jsonOut(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
 	names, vals := values(md, in)
 	if len(names) == 0 {
 		saveChildren(md, idn, in)
@@ -390,6 +398,7 @@ func main() {
 	teamRoutes(mux)
 	mrpOverviewRoutes(mux)
 	shopFloorRoutes(mux)
+	timeOffRoutes(mux)
 	mux.HandleFunc("GET /api/report/{name}", auth(guardGroups(reportHandler, gAccReadonly, gInvBanks)))
 	mux.HandleFunc("GET /api/stock-closing", auth(guardGroups(stockClosingReport, gAccReadonly)))
 	mux.HandleFunc("POST /api/stock-closing", auth(guardGroups(stockClosingPost, gBookkeeper, gAccAdmin)))
@@ -432,7 +441,7 @@ func listWhere(md *Model, e *Env, r *http.Request) (string, []any) {
 		}
 		conds = append(conds, fn+op+strings.TrimRight(strings.Repeat("?,", len(parts)), ",")+")")
 		for _, p := range parts {
-			args = append(args, p)
+			args = append(args, meToken(md, fn, p, e))
 		}
 	}
 	// calendar window: records overlapping [cal_from, cal_to)

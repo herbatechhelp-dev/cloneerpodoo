@@ -81,12 +81,12 @@ var Menus = []Menu{
 			m("Lead Generation", x("Lead Mining Requests", "crm.iap.lead.mining.request"))).G(gSaleAdmin)).G(gSaleOwn, gSaleAdmin),
 
 	app("Time Off", "☂", "#e8833a",
-		m("My Time", mm("Dashboard", "hr.leave").Cal(), mm("My Time Off", "hr.leave"), x("My Allocations", "hr.leave.allocation")),
+		m("My Time", mv("Dashboard", "time-off"), mf("My Time Off", "hr.leave", "employee_id=me"), mf("My Allocations", "hr.leave.allocation", "employee_id=me")),
 		mm("Overview", "hr.leave").Cal(),
-		m("Management", mf("Time Off", "hr.leave", "state=confirm"), x("Allocations", "hr.leave.allocation")).G(gLeaveResp),
-		m("Reporting", mm("by Employee", "hr.leave").P("rows=employee_id&cols=holiday_status_id&measures=number_of_days"), mm("by Type", "hr.leave").Gr("rows=holiday_status_id&measures=number_of_days&chart=pie"), x("Balance", "hr.leave.employee.type.report").G(gLeaveAdmin)).G(gLeaveOfficer),
-		m("Configuration", mm("Time Off Types", "hr.leave.type"), x("Accrual Plans", "hr.leave.accrual.plan"), x("Public Holidays", "resource.calendar.leaves"),
-			x("Mandatory Days", "hr.leave.mandatory.day"), mm("Activity Types", "mail.activity.type").G(gTechnical)).G(gLeaveAdmin)).G(gUser),
+		m("Management", mf("Time Off", "hr.leave", "state=confirm"), mf("Allocations", "hr.leave.allocation", "state=confirm")).G(gLeaveResp),
+		m("Reporting", mm("by Employee", "hr.leave").P("rows=employee_id&cols=holiday_status_id&measures=number_of_days"), mm("by Type", "hr.leave").Gr("rows=holiday_status_id&measures=number_of_days&chart=pie"), mv("Balance", "leave-balance").G(gLeaveAdmin)).G(gLeaveOfficer),
+		m("Configuration", mm("Time Off Types", "hr.leave.type"), mm("Accrual Plans", "hr.leave.accrual.plan"), mm("Public Holidays", "resource.calendar.leaves"),
+			mm("Mandatory Days", "hr.leave.mandatory.day"), mm("Activity Types", "mail.activity.type").G(gTechnical)).G(gLeaveAdmin)).G(gUser),
 
 	app("Discuss", "💬", "#ff6a3d", x("Discuss", "discuss.channel"), x("Channels", "discuss.channel"),
 		m("Configuration", x("Notifications", "res.users.settings"), x("Voice & Video", "res.users.settings"), x("Canned Responses", "mail.canned.response"), x("Roles", "res.role")),

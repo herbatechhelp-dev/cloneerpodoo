@@ -125,7 +125,7 @@ var extraModels = []Model{
 		},
 		Fields: []Field{
 			m2o("employee_id", "Employee", "hr.employee").Req().L(), m2o("holiday_status_id", "Time Off Type", "hr.leave.type").Req().L(),
-			da("request_date_from", "From").Req().L(), da("request_date_to", "To").Req().L(), fl("number_of_days", "Duration (days)").L(),
+			da("request_date_from", "From").Req().L(), da("request_date_to", "To").Req().L(), fl("number_of_days", "Duration (days)").L().R(),
 			ch("name", "Description").L(),
 			sel("state", "Status", "confirm", "To Approve", "refuse", "Refused", "validate1", "Second Approval", "validate", "Approved", "cancel", "Cancelled").L(),
 			m2o("first_approver_id", "First Approval", "hr.employee").R().Rt(), tx("notes", "Reasons")}},
@@ -282,6 +282,7 @@ func seedExtra(tx *sql.Tx) {
 		(1,'Paid Time Off','yes','hr','day',0,1),(2,'Sick Time Off','no','hr','day',0,1),(3,'Compensatory Days','yes','manager','day',0,1),(4,'Unpaid','no','hr','day',1,1)`)
 	q(`INSERT INTO hr_leave(employee_id,holiday_status_id,request_date_from,request_date_to,number_of_days,name,state) VALUES
 		(5,1,'2026-12-22','2026-12-23',2,'Cuti akhir tahun','confirm'),(6,2,'2026-12-08','2026-12-08',1,'Sakit','validate')`)
+	seedTimeOff(tx)
 
 	// Maintenance
 	q(`INSERT INTO maintenance_team(id,name,color,active) VALUES (1,'Internal Maintenance',1,1)`)
