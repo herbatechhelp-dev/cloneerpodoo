@@ -215,7 +215,7 @@ var Menus = []Menu{
 			m("Delivery", x("Package Types", "stock.package.type").G(gPackages)).G(gStockAdmin)).G(gStockAdmin)).G(gStockUser, gStockAdmin),
 
 	app("Manufacturing", "🏭", "#2fa36b", mv("Overview", "mrp-overview"),
-		m("Operations", mm("Manufacturing Orders", "mrp.production"), mm("Work Orders", "mrp.workorder").G(gWorkorders), x("Unbuild Orders", "mrp.unbuild"), mm("Scrap", "stock.scrap")),
+		m("Operations", mm("Manufacturing Orders", "mrp.production"), mm("Work Orders", "mrp.workorder").G(gWorkorders), mm("Unbuild Orders", "mrp.unbuild"), mm("Scrap", "stock.scrap")),
 		m("Planning",
 			m("Work Orders", mm("Planning by Production", "mrp.workorder"), mm("Planning by Workcenter", "mrp.workorder")).G(gWorkorders),
 			m("MPS", mv("Master Production Schedule", "mps").G(gMrpAdmin)),

@@ -396,6 +396,7 @@ var Models = []Model{
 		Fields: []Field{
 			m2o("picking_id", "Reference", "stock.picking"),
 			m2o("raw_production_id", "Manufacturing Order", "mrp.production"),
+			m2o("unbuild_id", "Unbuild Order", "mrp.unbuild"),
 			m2o("product_id", "Product", "product.template").Req().L(),
 			ch("name", "Description").L(),
 			ch("lot_name", "Lot/Serial Number").L(),
@@ -486,6 +487,7 @@ var Models = []Model{
 			btn("produce", "Produce All", true, "confirmed", "progress", "to_close"),
 			btn("scrap", "Scrap", false, "confirmed", "progress", "done"),
 			btn("cancel", "Cancel", false, "draft", "confirmed", "progress"),
+			btn("unbuild", "Unbuild", false, "done"),
 		},
 		Fields: []Field{
 			priority(),
