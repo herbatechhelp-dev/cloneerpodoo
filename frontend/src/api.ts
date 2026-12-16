@@ -11,7 +11,7 @@ export interface ModelMeta {
   stateField?: string; steps?: string[]; lockStates?: string[]; buttons?: Button[]; subtotal?: [string, string]; clickable?: boolean
   readonly?: boolean; inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
   access?: { read: boolean; write: boolean; create: boolean; unlink: boolean }
-  stage?: string; ribbon?: string
+  stage?: string; ribbon?: string; stageScope?: string
 }
 export interface Menu { name: string; model?: string; filter?: string; view?: string; mode?: string; ctx?: string; res?: string; icon?: string; color?: string; children?: Menu[] }
 export interface Session { uid: number; user: string; company: string; isAdmin: boolean; isPortal: boolean; debug: boolean; canDebug: boolean }

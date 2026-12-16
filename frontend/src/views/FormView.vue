@@ -61,7 +61,7 @@ const buttons = computed(() => (isNew ? [] : meta.value?.buttons?.filter((b) => 
 const steps = computed(() => { if (meta.value?.stage) return []; const s = meta.value?.steps ?? []; return state.value && !s.includes(state.value) ? [...s, state.value] : s })
 // many2one stage status bar (crm stage_id): stages in sequence order, clicking one saves the record
 const stageF = computed(() => meta.value?.fields.find((f) => f.name === meta.value?.stage))
-const stages = computed(() => [...(rel.value[stageF.value?.relation ?? ''] ?? [])].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0) || a.id - b.id))
+const stages = computed(() => [...(rel.value[stageF.value?.relation ?? ''] ?? [])].filter((st) => !meta.value?.stageScope || st[meta.value.stageScope] === rec.value[meta.value.stageScope]).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0) || a.id - b.id))
 async function setStage(sid: number) {
   if (!editable.value || isNew || rec.value[meta.value!.stage!] === sid) return
   rec.value[meta.value!.stage!] = sid
@@ -80,7 +80,7 @@ const stars = computed(() => meta.value?.fields.filter((f) => f.widget === 'prio
 const TOTALS = ['amount_untaxed', 'amount_tax', 'amount_total']
 // field.if: "field=value" / "field!=value" (Odoo's invisible attribute)
 const shown = (f: Field) => { if (!f.if) return true; const neg = f.if.includes('!='); const [k, v] = f.if.split(neg ? '!=' : '='); return (String(rec.value[k] ?? '') === v) !== neg }
-const head = computed(() => meta.value?.fields.filter((f) => shown(f) && !f.page && !f.listOnly && f.type !== 'one2many' && f.type !== 'text' && f.name !== sf.value
+const head = computed(() => meta.value?.fields.filter((f) => shown(f) && !f.page && !f.listOnly && f.type !== 'one2many' && f.type !== 'text' && (f.name !== sf.value || !!meta.value?.stage)
   && f.widget !== 'priority' && !TOTALS.includes(f.name) && f.name !== meta.value?.nameField) ?? [])
 const headTexts = computed(() => meta.value?.fields.filter((f) => shown(f) && !f.page && f.type === 'text') ?? [])
 const sided = computed(() => head.value.some((f) => f.right))

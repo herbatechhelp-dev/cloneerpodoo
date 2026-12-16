@@ -55,17 +55,31 @@ var extraModels = []Model{
 		m2o("user_id", "Organizer", "res.users").L(), m2o("partner_id", "Attendee", "res.partner").L(), ch("location", "Location").L(),
 		ch("videocall_location", "Meeting URL"), tx("description", "Description").P("Meeting Details")}},
 	{Name: "project.project", Label: "Projects", NameField: "name", Fields: []Field{
-		ch("name", "Name").Req().L(), m2o("user_id", "Project Manager", "res.users").L(), m2o("partner_id", "Customer", "res.partner").L(),
-		da("date_start", "Start Date").L(), da("date", "Expiration Date").L(), ch("label_tasks", "Name of the Tasks").Def("Tasks"),
-		sel("privacy_visibility", "Visibility", "followers", "Invited internal users", "employees", "All internal users", "portal", "Invited portal users and all internal users").Def("portal"),
-		tx("description", "Description").P("Description"), o2m("task_ids", "Tasks", "project.task", "project_id").P("Tasks").Cols("name", "user_id", "date_deadline", "state")}},
-	{Name: "project.task", Label: "Tasks", NameField: "name", StateField: "state", Clickable: true,
+		bo("is_favorite", "Favorite").LO(), ch("name", "Name").Req().L(), m2o("partner_id", "Customer", "res.partner").L(),
+		m2o("user_id", "Project Manager", "res.users").L().Rt(), ch("tag_names", "Tags").W("tags").Rt(),
+		da("date_start", "Start Date").L(), da("date", "Expiration Date").L(), ch("label_tasks", "Name of the Tasks").Def("Tasks").Rt(),
+		sel("last_update_status", "Status", "to_define", "Set Status", "on_track", "On Track", "at_risk", "At Risk", "off_track", "Off Track", "on_hold", "On Hold", "done", "Done").Def("to_define").L(),
+		sel("privacy_visibility", "Visibility", "followers", "Invited internal users", "employees", "All internal users", "portal", "Invited portal users and all internal users").Def("portal").P("Settings"),
+		it("color", "Color Index").LO(), it("sequence", "Sequence").LO(), bo("active", "Active").Def("1").LO(),
+		ch("task_count", "Tasks").C().L(), ch("open_task_count", "Open Tasks").C().LO(),
+		tx("description", "Description").P("Description"), o2m("task_ids", "Tasks", "project.task", "project_id").P("Tasks").Cols("name", "user_id", "stage_id", "date_deadline", "state")}},
+	{Name: "project.task.type", Label: "Task Stages", NameField: "name", Fields: []Field{
+		ch("name", "Name").Req().L(), it("sequence", "Sequence").L(), m2o("project_id", "Project", "project.project").L(), bo("fold", "Folded in Kanban").L(),
+		tx("description", "Description")}},
+	{Name: "project.task", Label: "Tasks", NameField: "name", StateField: "state", Stage: "stage_id", StageScope: "project_id",
 		Steps: []string{"01_in_progress", "02_changes_requested", "03_approved", "1_done", "1_canceled"},
 		Fields: []Field{
 			priority(), ch("name", "Title").Req().L(), m2o("project_id", "Project", "project.project").L(), m2o("user_id", "Assignees", "res.users").L(),
-			m2o("partner_id", "Customer", "res.partner"), da("date_deadline", "Deadline").L().Rt(), ch("tag_names", "Tags").Rt(),
+			m2o("partner_id", "Customer", "res.partner"), da("date_deadline", "Deadline").L().Rt(), ch("tag_names", "Tags").W("tags").Rt(),
 			fl("allocated_hours", "Allocated Time").Rt(),
-			sel("state", "State", "01_in_progress", "In Progress", "02_changes_requested", "Changes Requested", "03_approved", "Approved", "1_done", "Done", "1_canceled", "Cancelled").L(),
+			sel("state", "State", "01_in_progress", "In Progress", "02_changes_requested", "Changes Requested", "03_approved", "Approved", "1_done", "Done", "1_canceled", "Cancelled").L().Rt(),
+			m2o("stage_id", "Stage", "project.task.type").L().LO(),
+			sel("personal_stage", "Personal Stage", "inbox", "Inbox", "today", "Today", "week", "This Week", "month", "This Month", "later", "Later", "done", "Done", "cancel", "Cancelled").Def("inbox").LO(),
+			m2o("parent_id", "Parent Task", "project.task").P("Extra Info"), it("color", "Color Index").LO(), it("sequence", "Sequence").LO(), bo("active", "Active").Def("1").LO(),
+			dt("date_last_stage_update", "Last Stage Update").R().P("Extra Info"), dt("date_end", "Ending Date").R().P("Extra Info"),
+			// nearest activity, mirrored from mail.activity
+			m2o("activity_type_id", "Next Activity", "mail.activity.type").R().LO(), ch("activity_summary", "Next Activity Summary").R().LO(),
+			da("activity_date_deadline", "Next Activity Deadline").R().LO(), ch("activity_state", "Activity State").C().LO(),
 			tx("description", "Description").P("Description")}},
 	{Name: "knowledge.article", Label: "Articles", NameField: "name", Fields: []Field{
 		ch("icon", "Emoji").Def("📄"), ch("name", "Title").Req().L(), m2o("parent_id", "Parent Article", "knowledge.article").L(),
@@ -152,7 +166,7 @@ func init() {
 		"account.fiscal.position 1:r--- 28:rwcu", "account.incoterms 1:r--- 28:rwcu",
 		"product.tag 1:r--- 101:rwcu", "crm.tag 1:---- 21:rwc- 23:rwcu", "product.attribute 1:r--- 101:rwcu",
 		"mail.activity.type 1:r--- 4:rwcu", "stock.route 1:r--- 67:rwcu",
-		"calendar.event 1:rwcu", "project.project 51:r--- 52:rwcu", "project.task 1:rwcu", "knowledge.article 1:rwcu",
+		"calendar.event 1:rwcu", "project.project 51:r--- 52:rwcu", "project.task 1:rwcu", "project.task.type 1:r--- 52:rwcu", "knowledge.article 1:rwcu",
 		"hr.department 1:r--- 39:rwcu", "hr.job 1:r--- 39:rwcu", "hr.employee 1:r--- 39:rwcu",
 		"hr.leave.type 1:r--- 106:rwcu", "hr.leave 1:rwc- 105:rwcu",
 		"maintenance.team 1:r--- 81:rwcu", "maintenance.equipment.category 1:r--- 81:rwcu", "maintenance.equipment 1:r--- 81:rwcu",
@@ -273,10 +287,7 @@ func seedExtra(tx *sql.Tx) {
 		('Kalibrasi spektrofotometer',3,'2026-12-12',1,'preventive','new','0'),('Seal filling bocor',2,'2026-12-14',1,'corrective','in_progress','1')`)
 
 	// Project / To-do / Calendar / Knowledge
-	q(`INSERT INTO project_project(id,name,user_id,date_start,label_tasks,privacy_visibility) VALUES (1,'Registrasi BPOM Produk Baru',1,'2026-12-01','Tasks','employees'),(2,'Validasi Proses Produksi',1,'2026-12-05','Tasks','employees')`)
-	q(`INSERT INTO project_task(name,project_id,user_id,date_deadline,state,priority) VALUES
-		('Siapkan dossier registrasi',1,1,'2026-12-20','01_in_progress','1'),('Uji stabilitas 3 batch',2,7,'2027-01-15','01_in_progress','0'),
-		('Review label kemasan',1,3,'2026-12-18','03_approved','0'),('Follow up vendor bahan baku',NULL,4,'2026-12-16','01_in_progress','0')`)
+	seedProject(tx)
 	q(`INSERT INTO calendar_event(name,start,stop,user_id,location) VALUES ('Rapat produksi mingguan','2026-12-16 09:00:00','2026-12-16 10:00:00',1,'Ruang Meeting'),
 		('Audit internal CPOTB','2026-12-18 13:00:00','2026-12-18 16:00:00',1,'Pabrik')`)
 	q(`INSERT INTO knowledge_article(icon,name,internal_permission,active,body) VALUES ('🏭','SOP Produksi','write',1,'Prosedur standar produksi herbal: penimbangan, pencampuran, pengisian, pengemasan.'),

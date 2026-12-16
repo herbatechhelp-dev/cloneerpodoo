@@ -410,6 +410,8 @@ func seedActivities() {
 		{"purchase.order", 1, "Email", "Konfirmasi tanggal kirim vendor", -1, 4},
 		{"mrp.production", 1, "To-Do", "Siapkan bahan baku sebelum produksi", 1, 6},
 		{"res.partner", 2, "Meeting", "Kunjungan rutin apotek", 4, 1},
+		{"project.task", 1, "To-Do", "Lengkapi formulir A", 1, 1},
+		{"project.task", 7, "Call", "Konfirmasi jadwal teknisi vendor", -1, 6},
 	} {
 		var ok int
 		tx.QueryRow("SELECT COUNT(*) FROM "+table(a.model)+" WHERE id=?", a.id).Scan(&ok)

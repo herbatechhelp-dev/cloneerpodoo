@@ -168,11 +168,11 @@ var Menus = []Menu{
 			m("Analytic Accounting", x("Analytic Distribution Models", "account.analytic.distribution.model"), x("Analytic Accounts", "account.analytic.account"),
 				x("Analytic Plans", "account.analytic.plan")).G(gAnalytic)).G(gAccAdmin)).G(gInvoicing, gAccReadonly),
 
-	app("Project", "✓", "#e0457b", mm("Projects", "project.project"),
-		m("Tasks", mm("My Tasks", "project.task"), mm("All Tasks", "project.task")),
+	app("Project", "✓", "#e0457b", mv("Projects", "projects"),
+		m("Tasks", mv("My Tasks", "tasks?mine=1"), mm("All Tasks", "project.task")),
 		m("Reporting", mm("Tasks Analysis", "project.task").P("rows=project_id&cols=state&measures=__count,allocated_hours"), x("Customer Ratings", "rating.rating")),
 		m("Configuration", settingsMenu(), mm("Projects", "project.project"), x("Project Stages", "project.project.stage").G(gProjStages),
-			x("Task Stages", "project.task.type").G(gTechnical), x("Tags", "project.tags"), mm("Activity Types", "mail.activity.type"),
+			mm("Task Stages", "project.task.type").G(gTechnical), x("Tags", "project.tags"), mm("Activity Types", "mail.activity.type"),
 			x("Activity Plans", "mail.activity.plan"), x("Project Roles", "project.role")).G(gProjAdmin)).G(gProjUser, gProjAdmin),
 
 	app("Planning", "▤", "#2ec4b6",

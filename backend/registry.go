@@ -56,7 +56,8 @@ type Model struct {
 	RowButtons  []Button `json:"rowButtons,omitempty"`  // list: buttons on each row
 	ListButtons []Button `json:"listButtons,omitempty"` // list: buttons acting on the whole list
 	Stage       string   `json:"stage,omitempty"`       // many2one shown as a clickable status bar (crm stage_id)
-	Ribbon      string   `json:"ribbon,omitempty"`      // select field shown as a ribbon when not on its first value
+	Ribbon      string   `json:"ribbon,omitempty"`
+	StageScope  string   `json:"stageScope,omitempty"` // stages filtered by this field of the record (task stages per project)      // select field shown as a ribbon when not on its first value
 	Fields      []Field  `json:"fields"`
 }
 
