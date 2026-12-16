@@ -217,7 +217,8 @@ func moProduce(tx *sql.Tx, id int64, state string) error {
 	if err := createChecks(tx, typeID, product, lot, 0, id, 0); err != nil {
 		return err
 	}
-	tx.Exec("UPDATE mrp_workorder SET state='done',qty_remaining=0,duration=duration_expected WHERE production_id=?", id)
+	// work orders not finished on the shop floor are closed with their expected duration
+	tx.Exec("UPDATE mrp_workorder SET state='done',qty_remaining=0,duration=CASE WHEN IFNULL(duration,0)>0 THEN duration ELSE duration_expected END,date_start=NULL,date_finished=? WHERE production_id=? AND state NOT IN ('done','cancel')", now(), id)
 	_, err = tx.Exec("UPDATE mrp_production SET state='done' WHERE id=?", id)
 	return err
 }

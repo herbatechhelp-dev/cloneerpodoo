@@ -389,6 +389,7 @@ func main() {
 	activityRoutes(mux)
 	teamRoutes(mux)
 	mrpOverviewRoutes(mux)
+	shopFloorRoutes(mux)
 	mux.HandleFunc("GET /api/report/{name}", auth(guardGroups(reportHandler, gAccReadonly, gInvBanks)))
 	mux.HandleFunc("GET /api/stock-closing", auth(guardGroups(stockClosingReport, gAccReadonly)))
 	mux.HandleFunc("POST /api/stock-closing", auth(guardGroups(stockClosingPost, gBookkeeper, gAccAdmin)))

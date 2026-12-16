@@ -198,7 +198,7 @@ func seed() {
 	q(`INSERT INTO mrp_bom_line(bom_id,product_id,product_qty,product_uom_id) VALUES
 		(1,4,70,22),(1,5,30,22),(2,2,30,22),(2,6,1000,18),(3,3,1000,18),(3,7,100,18)`)
 	q(`INSERT INTO mrp_routing_workcenter(bom_id,name,workcenter_id,time_cycle) VALUES
-		(1,'Mixing',29,120),(2,'Filling',30,240),(3,'Sekunder',31,60)`)
+		(1,'Penimbangan Bahan',29,30),(1,'Mixing',29,120),(2,'Filling',30,240),(2,'Inspeksi Visual',30,30),(3,'Sekunder',31,60)`)
 	q(`INSERT INTO stock_lot(name,product_id,x_status_qc,expiration_date,create_date) VALUES
 		('SUSU-2611A',4,'release','2027-11-01','2026-11-20 09:00:00'),('GULA-2611A',5,'release','2028-05-01','2026-11-20 09:05:00'),
 		('SUSU-2612Q',4,'karantina','2027-12-01','2026-12-12 10:00:00'),('VAB-2611A',1,'release','2028-11-01','2026-11-28 14:00:00')`)

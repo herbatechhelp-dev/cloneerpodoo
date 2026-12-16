@@ -192,6 +192,11 @@ func seedManufacturing() {
 			moStart(tx, o.id, "confirmed")
 		}
 	}
+	// MO 4 is being worked on: weighing done this morning, mixing running for 35 minutes
+	var first int64
+	tx.QueryRow("SELECT MIN(id) FROM mrp_workorder WHERE production_id=4").Scan(&first)
+	tx.Exec("UPDATE mrp_workorder SET state='done', qty_remaining=0, duration=28, employee_id=10, date_finished=? WHERE id=?", time.Now().Add(-40*time.Minute).Format(tsLayout), first)
+	tx.Exec("UPDATE mrp_workorder SET state='progress', employee_id=10, duration=0, date_start=? WHERE production_id=4 AND id>?", time.Now().Add(-35*time.Minute).Format(tsLayout), first)
 	if err := tx.Commit(); err != nil {
 		panic(err)
 	}

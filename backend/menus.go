@@ -226,7 +226,7 @@ var Menus = []Menu{
 			mf("Production Analysis", "mrp.production", "state=done").G(gMrpAdmin)),
 		m("Configuration", settingsMenu(), mm("Work Centers", "mrp.workcenter").G(gWorkorders), mm("Operations", "mrp.routing.workcenter").G(gWorkorders)).G(gMrpAdmin)).G(gMrpUser, gMrpAdmin),
 
-	app("Shop Floor", "▣", "#2d7dd2", mf("Shop Floor", "mrp.workorder", "state=ready,progress").G(gMrpUser)).G(gMrpUser, gMrpAdmin, gShopFloor),
+	app("Shop Floor", "▣", "#2d7dd2", mv("Shop Floor", "shop-floor").G(gMrpUser)).G(gMrpUser, gMrpAdmin, gShopFloor),
 
 	app("Quality", "🔍", "#a23bb8", mm("Overview", "quality.alert.team"),
 		m("Quality Control", mf("Antrean QC Batch (PRD)", "quality.check", "quality_state=none"), x("Master Spesifikasi QC (PRD)", "x_qc_spec"),

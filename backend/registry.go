@@ -157,10 +157,13 @@ var configModels = []Model{
 	{Name: "mrp.workcenter", Label: "Work Centers", NameField: "name", Fields: []Field{ch("name", "Work Center").Req().L(), ch("code", "Code").L(), fl("time_efficiency", "Time Efficiency").L()}},
 	{Name: "mrp.routing.workcenter", Label: "Operations", NameField: "name", Fields: []Field{
 		m2o("bom_id", "Bill of Material", "mrp.bom"), ch("name", "Operation").Req().L(), m2o("workcenter_id", "Work Center", "mrp.workcenter").Req().L(), fl("time_cycle", "Duration (minutes)").L()}},
-	{Name: "mrp.workorder", Label: "Work Orders", NameField: "name", Fields: []Field{
-		m2o("production_id", "Manufacturing Order", "mrp.production"), ch("name", "Operation").L(), m2o("workcenter_id", "Work Center", "mrp.workcenter").L(),
-		fl("qty_remaining", "Quantity").L(), fl("duration_expected", "Expected Duration").L(), fl("duration", "Real Duration").L(),
-		sel("state", "Status", "pending", "Waiting for another WO", "waiting", "Waiting for components", "ready", "Ready", "progress", "In Progress", "done", "Finished", "cancel", "Cancelled").L()}},
+	{Name: "mrp.workorder", Label: "Work Orders", NameField: "name", StateField: "state",
+		Buttons: []Button{btn("start", "Start", true, "ready", "progress"), btn("pause", "Pause", false, "progress"), btn("done", "Mark as Done", true, "ready", "progress")},
+		Fields: []Field{
+			m2o("production_id", "Manufacturing Order", "mrp.production").L(), ch("name", "Operation").L(), m2o("workcenter_id", "Work Center", "mrp.workcenter").L(),
+			fl("qty_remaining", "Quantity").L(), fl("duration_expected", "Expected Duration").L(), fl("duration", "Real Duration").L(),
+			m2o("employee_id", "Operator", "hr.employee").L(), dt("date_start", "Running Since").R().LO(), dt("date_finished", "Finished On").R().LO(),
+			sel("state", "Status", "pending", "Waiting for another WO", "waiting", "Waiting for components", "ready", "Ready", "progress", "In Progress", "done", "Finished", "cancel", "Cancelled").L()}},
 	{Name: "quality.alert.team", Label: "Quality Teams", NameField: "name", Fields: []Field{ch("name", "Team Name").Req().L()}},
 	{Name: "res.company", Label: "Companies", NameField: "name", Fields: []Field{
 		ch("name", "Company Name").Req().L(),

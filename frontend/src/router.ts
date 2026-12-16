@@ -12,6 +12,7 @@ export default createRouter({
         { path: 'p/:path(.*)', component: () => import('./views/Placeholder.vue') },
         { path: 'v/employees', component: () => import('./views/EmployeeKanban.vue') },
         { path: 'v/departments', component: () => import('./views/DepartmentKanban.vue') },
+        { path: 'v/shop-floor', component: () => import('./views/ShopFloor.vue') },
         { path: 'v/mrp-overview', component: () => import('./views/MrpOverview.vue') },
         { path: 'v/sales-teams', component: () => import('./views/SalesTeams.vue') },
         { path: 'v/projects', component: () => import('./views/ProjectKanban.vue') },

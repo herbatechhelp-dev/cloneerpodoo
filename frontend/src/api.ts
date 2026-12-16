@@ -65,6 +65,8 @@ export const api = {
   activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),
   activityUpdate: (aid: number, v: Row) => req('PUT', `/api/activity/${aid}`, v),
   activityCancel: (aid: number) => req('DELETE', `/api/activity/${aid}`),
+  shopFloor: () => req<ShopFloorData>('GET', '/api/shop-floor'),
+  shopFloorOp: (id: number, op: string, employee: number) => req<{ ok: boolean }>('POST', `/api/shop-floor/${id}/${op}`, { employee_id: employee }),
   mrpOverview: () => req<MrpCard[]>('GET', '/api/mrp-overview'),
   teamDashboard: () => req<TeamCard[]>('GET', '/api/team-dashboard'),
   activitySystray: () => req<{ model: string; name: string; overdue: number; today: number; planned: number; total: number }[]>('GET', '/api/activity-systray'),
@@ -82,4 +84,16 @@ export interface MrpCard {
   id: number; name: string; warehouse: string
   todo: number[]; waiting: number[]; late: number[]; in_progress: number[]; to_close: number[]; draft: number[]
   graph: { label: string; late?: boolean; ids: number[] }[]
+}
+export interface SfOrder {
+  id: number; name: string; state: string; workcenter_id: number; workcenter: string
+  production_id: number; production: string; mo_state: string; product: string; qty: number; uom: string; planned_at: string
+  step: number; steps: number; duration_expected: number; duration: number; running_from?: string
+  employee?: string; employee_id?: number; components: string; lot?: string; tracked?: boolean
+}
+export interface ShopFloorData {
+  centers: { id: number; name: string; count: number }[]
+  orders: SfOrder[]
+  employees: { id: number; name: string; job: string; department: string; mine?: boolean }[]
+  server_now: string
 }
