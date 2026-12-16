@@ -190,7 +190,7 @@ var Menus = []Menu{
 		m("Orders", mf("Requests for Quotation", "purchase.order", "state=draft,sent,cancel"), mf("Purchase Orders", "purchase.order", "state=purchase"), mm("Vendors", "res.partner")),
 		m("Products", mm("Products", "product.template"), mm("Product Variants", "product.template").G(gVariants)),
 		m("Reporting", mf("Purchase", "purchase.order", "state=purchase").Gr("rows=date_order:month&measures=amount_untaxed&chart=bar").G(gPurchAdmin)).G(gPurchAdmin),
-		m("Configuration", settingsMenu(), x("Vendor Pricelists", "product.supplierinfo"),
+		m("Configuration", settingsMenu(), mm("Vendor Pricelists", "product.supplierinfo"),
 			m("Products", mm("Attributes", "product.attribute").G(gVariants), mm("Categories", "product.category"), mm("Units & Packagings", "uom.uom").G(gUom))).G(gPurchAdmin)).G(gPurchUser, gPurchAdmin),
 
 	app("Inventory", "⬢", "#7b4ecb", mv("Overview", "inventory-overview"),
@@ -198,7 +198,7 @@ var Menus = []Menu{
 			m("Transfers", mf("Receipts", "stock.picking", "picking_type=incoming").G(gStockUser, gStockAdmin), mf("Deliveries", "stock.picking", "picking_type=outgoing").G(gStockUser, gStockAdmin),
 				mf("Internal", "stock.picking", "picking_type=internal").G(gMultiLoc), mm("Manufacturings", "mrp.production").G(gStockUser, gStockAdmin)),
 			m("Adjustments", mm("Physical Inventory", "stock.quant"), mm("Scrap", "stock.scrap")),
-			m("Procurement", x("Replenishment", "stock.warehouse.orderpoint").G(gStockAdmin), x("Master Production Schedule", "mrp.production.schedule").G(gMrpAdmin),
+			m("Procurement", mv("Replenishment", "replenishment").G(gStockAdmin), x("Master Production Schedule", "mrp.production.schedule").G(gMrpAdmin),
 				x("References", "stock.reference").G(gTechnical)),
 			mf("Status Batch QC (PRD)", "stock.lot", "qc_state=pending,rejected"),
 			x("Procurement: run scheduler", "stock.rule").G(gTechnical)),

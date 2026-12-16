@@ -218,6 +218,7 @@ var Models = []Model{
 			fl("virtual_available", "Forecasted").L().C(),
 			m2o("uom_id", "Unit", "uom.uom").Req().L().P("General Information"),
 			tx("description_sale", "Sales Description").P("Sales"),
+			o2m("seller_ids", "Vendors", "product.supplierinfo", "product_tmpl_id").P("Purchase").Cols("partner_id", "product_code", "min_qty", "price", "delay"),
 			tx("description_purchase", "Purchase Description").P("Purchase"),
 			fl("weight", "Weight").P("Inventory"), fl("volume", "Volume").P("Inventory"),
 			it("sale_delay", "Customer Lead Time").P("Inventory"),

@@ -65,6 +65,10 @@ export const api = {
   activityDone: (aid: number, feedback = '') => req('POST', `/api/activity/${aid}/done`, { feedback }),
   activityUpdate: (aid: number, v: Row) => req('PUT', `/api/activity/${aid}`, v),
   activityCancel: (aid: number) => req('DELETE', `/api/activity/${aid}`),
+  replenishment: () => req<ReplenishmentData>('GET', '/api/replenishment'),
+  replenishmentOrder: (ids: number[]) => req<{ created: CreatedDoc[] }>('POST', '/api/replenishment/order', { ids }),
+  replenishmentScheduler: () => req<{ created: CreatedDoc[] }>('POST', '/api/replenishment/scheduler'),
+  replenishmentSnooze: (id: number, days: number) => req<{ ok: boolean }>('POST', `/api/replenishment/${id}/snooze`, { days }),
   timeOffDashboard: (employee?: number) => req<TimeOffDashboard>('GET', `/api/time-off-dashboard${employee ? `?employee=${employee}` : ''}`),
   leaveBalance: () => req<LeaveBalance>('GET', '/api/leave-balance'),
   shopFloor: () => req<ShopFloorData>('GET', '/api/shop-floor'),
@@ -113,3 +117,11 @@ export interface LeaveBalance {
   types: { id: number; name: string }[]
   lines: { id: number; name: string; department: string; cells: Record<string, { allocated: number; taken: number; planned: number; left: number }> }[]
 }
+export interface OpRow {
+  id: number; name: string; product_id: number; product: string; default_code: string; location_id: number; location: string; warehouse: string
+  route: string; supplier_id: number; supplier: string; product_min_qty: number; product_max_qty: number; qty_multiple: number
+  trigger: string; snoozed_until?: string; qty_to_order_manual: number; qty_on_hand: number; qty_incoming: number; qty_demand: number
+  qty_forecast: number; qty_to_order: number; qty_suggested: number; uom: string; vendor_min_qty: number; price: number; lead_days: number; has_bom: boolean
+}
+export interface ReplenishmentData { rows: OpRow[]; vendors: { id: number; name: string; product_id: number }[]; today: string }
+export interface CreatedDoc { model: string; id: number; name: string; rule?: string }

@@ -215,6 +215,8 @@ func compute(md *Model, rows []map[string]any) {
 			computeDepartment(row)
 		case "hr.leave.allocation":
 			computeAllocation(row)
+		case "stock.warehouse.orderpoint":
+			computeOrderpoint(row)
 		case "crm.lost.reason":
 			var n int
 			db.QueryRow("SELECT COUNT(*) FROM crm_lead WHERE lost_reason_id=?", row["id"]).Scan(&n)
