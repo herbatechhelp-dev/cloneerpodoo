@@ -12,6 +12,7 @@ export interface ModelMeta {
   readonly?: boolean; inlineEdit?: string[]; rowButtons?: Button[]; listButtons?: Button[]
   access?: { read: boolean; write: boolean; create: boolean; unlink: boolean }
   stage?: string; ribbon?: string; stageScope?: string
+  calendar?: { start: string; stop?: string; duration?: string; allDay?: string; color?: string; mode?: 'month' | 'week' | 'day' }
 }
 export interface Menu { name: string; model?: string; filter?: string; view?: string; mode?: string; ctx?: string; res?: string; icon?: string; color?: string; children?: Menu[] }
 export interface Session { uid: number; user: string; company: string; isAdmin: boolean; isPortal: boolean; debug: boolean; canDebug: boolean }
@@ -36,9 +37,10 @@ export const api = {
   logout: () => req('POST', '/api/logout'),
   menus: () => req<Menu[]>('GET', '/api/menus'),
   meta: (m: string) => req<ModelMeta>('GET', `/api/meta/${m}`),
-  list: (m: string, q = '', filters: string | string[] = []) => {
+  list: (m: string, q = '', filters: string | string[] = [], params: Record<string, string> = {}) => {
     const fs = (Array.isArray(filters) ? filters : [filters]).filter(Boolean)
     const extra = fs.map((f) => { const i = f.indexOf('='); return `&f_${f.slice(0, i)}=${encodeURIComponent(f.slice(i + 1))}` }).join('')
+      + Object.entries(params).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')
     return req<Row[]>('GET', `/api/models/${m}?q=${encodeURIComponent(q)}${extra}`)
   },
   action: (m: string, id: string | number, name: string, body?: Row) => req<{ ok: boolean; open?: { model: string; id: number } }>('POST', `/api/models/${m}/${id}/action/${name}`, body),

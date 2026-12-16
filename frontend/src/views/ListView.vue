@@ -6,6 +6,7 @@ import { badge, display, isMoney } from '../format'
 import { parseCtx } from '../pivot'
 import PivotView from './PivotView.vue'
 import GraphView from './GraphView.vue'
+import CalendarView from './CalendarView.vue'
 
 const route = useRoute(), router = useRouter()
 const model = route.params.model as string
@@ -14,7 +15,7 @@ const PAGE = 80
 
 const meta = ref<ModelMeta>(), rows = ref<Row[]>([])
 const q = ref(''), panel = ref(false), gear = ref(false)
-type ViewType = 'list' | 'kanban' | 'pivot' | 'graph'
+type ViewType = 'list' | 'kanban' | 'pivot' | 'graph' | 'calendar'
 const view = ref<ViewType>((route.query.view as ViewType) || (sessionStorage.getItem('view:' + model) as ViewType) || 'list')
 const searched = ref('') // the search text actually applied (pivot/graph follow it)
 const offset = ref(0)
@@ -46,6 +47,7 @@ async function load() {
 }
 onMounted(async () => {
   meta.value = await api.meta(model)
+  if (view.value === 'calendar' && !meta.value.calendar) view.value = 'list'
   // f may repeat (drill-down from pivot/graph); fl carries the group labels for the facets
   const fs = ([] as string[]).concat((route.query.f as any) ?? []), fl = ([] as string[]).concat((route.query.fl as any) ?? [])
   facets.value = fs.map((f, i) => {
@@ -197,12 +199,14 @@ function exportCsv() {
         <button class="btn" :class="{ on: view === 'kanban' }" title="Kanban" @click="setView('kanban')">▥</button>
         <button class="btn" :class="{ on: view === 'pivot' }" title="Pivot" @click="setView('pivot')">▦</button>
         <button class="btn" :class="{ on: view === 'graph' }" title="Graph" @click="setView('graph')">📊</button>
+        <button v-if="meta.calendar" class="btn" :class="{ on: view === 'calendar' }" title="Calendar" @click="setView('calendar')">📅</button>
       </div>
     </div>
     <div v-if="msg" class="alert">{{ msg }}</div>
 
     <PivotView v-if="view === 'pivot' && ctx" :meta="meta" :filters="facetFilters" :q="searched" :ctx="ctx" @drill="drill" />
     <GraphView v-else-if="view === 'graph' && ctx" :meta="meta" :filters="facetFilters" :q="searched" :ctx="ctx" @drill="drill" />
+    <CalendarView v-else-if="view === 'calendar' && meta.calendar" :meta="meta" :filters="facetFilters" :q="searched" />
     <div v-else-if="view === 'list'" class="scroll">
       <table class="list">
         <thead><tr>

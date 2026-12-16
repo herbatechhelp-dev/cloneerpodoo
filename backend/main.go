@@ -433,6 +433,17 @@ func listWhere(md *Model, e *Env, r *http.Request) (string, []any) {
 			args = append(args, p)
 		}
 	}
+	// calendar window: records overlapping [cal_from, cal_to)
+	if c := md.Calendar; c != nil {
+		if from, to := r.URL.Query().Get("cal_from"), r.URL.Query().Get("cal_to"); from != "" && to != "" {
+			stop := c.Start
+			if c.Stop != "" {
+				stop = "IFNULL(NULLIF(" + c.Stop + ",'')," + c.Start + ")"
+			}
+			conds = append(conds, c.Start+" < ?", stop+" >= ?")
+			args = append(args, to, from)
+		}
+	}
 	// archived records are hidden unless asked for (Odoo's active_test)
 	if hasField(md, "active") && r.URL.Query().Get("f_active") == "" {
 		conds = append(conds, "IFNULL(active,1)=1")

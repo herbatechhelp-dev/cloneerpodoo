@@ -50,8 +50,10 @@ var extraModels = []Model{
 		m2o("warehouse_id", "Warehouse", "stock.warehouse").L(), bo("active", "Active").Def("1")}},
 
 	// Calendar / Project / To-do / Knowledge
-	{Name: "calendar.event", Label: "Meetings", NameField: "name", Fields: []Field{
+	{Name: "calendar.event", Label: "Meetings", NameField: "name", Calendar: &CalSpec{Start: "start", Stop: "stop", AllDay: "allday", Color: "user_id", Mode: "week"}, Fields: []Field{
 		ch("name", "Meeting Subject").Req().L(), dt("start", "Start").Req().L(), dt("stop", "Stop").L(), bo("allday", "All Day"),
+		sel("show_as", "Show as", "busy", "Busy", "free", "Available").Def("busy").Rt(), sel("privacy", "Privacy", "public", "Public", "private", "Private", "confidential", "Only internal users").Def("public").Rt(),
+		ch("categ_names", "Tags").W("tags").Rt(),
 		m2o("user_id", "Organizer", "res.users").L(), m2o("partner_id", "Attendee", "res.partner").L(), ch("location", "Location").L(),
 		ch("videocall_location", "Meeting URL"), tx("description", "Description").P("Meeting Details")}},
 	{Name: "project.project", Label: "Projects", NameField: "name", Fields: []Field{
@@ -67,7 +69,8 @@ var extraModels = []Model{
 		ch("name", "Name").Req().L(), it("sequence", "Sequence").L(), m2o("project_id", "Project", "project.project").L(), bo("fold", "Folded in Kanban").L(),
 		tx("description", "Description")}},
 	{Name: "project.task", Label: "Tasks", NameField: "name", StateField: "state", Stage: "stage_id", StageScope: "project_id",
-		Steps: []string{"01_in_progress", "02_changes_requested", "03_approved", "1_done", "1_canceled"},
+		Calendar: &CalSpec{Start: "date_deadline", Color: "project_id", Mode: "month"},
+		Steps:    []string{"01_in_progress", "02_changes_requested", "03_approved", "1_done", "1_canceled"},
 		Fields: []Field{
 			priority(), ch("name", "Title").Req().L(), m2o("project_id", "Project", "project.project").L(), m2o("user_id", "Assignees", "res.users").L(),
 			m2o("partner_id", "Customer", "res.partner"), da("date_deadline", "Deadline").L().Rt(), ch("tag_names", "Tags").W("tags").Rt(),
@@ -109,7 +112,7 @@ var extraModels = []Model{
 		sel("leave_validation_type", "Approval", "no_validation", "No Validation", "hr", "By Time Off Officer", "manager", "By Employee's Approver", "both", "By Employee's Approver and Time Off Officer").L().Def("hr"),
 		sel("request_unit", "Take Time Off in", "day", "Day", "half_day", "Half Day", "hour", "Hours").L().Def("day"),
 		bo("unpaid", "Is Unpaid"), it("color", "Color"), bo("active", "Active").Def("1")}},
-	{Name: "hr.leave", Label: "Time Off", NameField: "name", StateField: "state",
+	{Name: "hr.leave", Label: "Time Off", NameField: "name", StateField: "state", Calendar: &CalSpec{Start: "request_date_from", Stop: "request_date_to", Color: "holiday_status_id", Mode: "month"},
 		Steps:      []string{"confirm", "validate"},
 		LockStates: []string{"validate", "refuse", "cancel"},
 		Buttons: []Button{
@@ -137,7 +140,8 @@ var extraModels = []Model{
 		it("period", "Preventive Maintenance Frequency (days)").P("Maintenance"), it("maintenance_duration", "Maintenance Duration (hours)").P("Maintenance"),
 		tx("note", "Description").P("Description")}},
 	{Name: "maintenance.request", Label: "Maintenance Requests", NameField: "name", StateField: "stage", Clickable: true,
-		Steps: []string{"new", "in_progress", "repaired", "scrap"},
+		Calendar: &CalSpec{Start: "schedule_date", Duration: "duration", Color: "user_id", Mode: "week"},
+		Steps:    []string{"new", "in_progress", "repaired", "scrap"},
 		Fields: []Field{
 			priority(), ch("name", "Subject").Req().L(), m2o("equipment_id", "Equipment", "maintenance.equipment").L(), m2o("workcenter_id", "Work Center", "mrp.workcenter"),
 			sel("maintenance_for", "For", "equipment", "Equipment", "workcenter", "Work Center").Def("equipment"),
@@ -283,13 +287,13 @@ func seedExtra(tx *sql.Tx) {
 	q(`INSERT INTO maintenance_equipment(id,name,category_id,maintenance_team_id,serial_no,location,period) VALUES
 		(1,'Mesin Mixer 200L',1,1,'MX-200-001','Ruang Produksi',90),(2,'Mesin Filling Sachet',1,1,'FS-01','Ruang Produksi',60),
 		(3,'Spektrofotometer UV-Vis',2,1,'UV-2026','Lab QC',180)`)
-	q(`INSERT INTO maintenance_request(name,equipment_id,request_date,maintenance_team_id,maintenance_type,stage,priority) VALUES
-		('Kalibrasi spektrofotometer',3,'2026-12-12',1,'preventive','new','0'),('Seal filling bocor',2,'2026-12-14',1,'corrective','in_progress','1')`)
+	q(`INSERT INTO maintenance_request(name,equipment_id,request_date,maintenance_team_id,maintenance_type,stage,priority,schedule_date,duration,user_id) VALUES
+		('Kalibrasi spektrofotometer',3,'2026-12-12',1,'preventive','new','0',?,2,6),('Seal filling bocor',2,'2026-12-14',1,'corrective','in_progress','1',?,1.5,6)`,
+		at(1, 9), at(0, 13))
 
 	// Project / To-do / Calendar / Knowledge
 	seedProject(tx)
-	q(`INSERT INTO calendar_event(name,start,stop,user_id,location) VALUES ('Rapat produksi mingguan','2026-12-16 09:00:00','2026-12-16 10:00:00',1,'Ruang Meeting'),
-		('Audit internal CPOTB','2026-12-18 13:00:00','2026-12-18 16:00:00',1,'Pabrik')`)
+	seedCalendar(tx)
 	q(`INSERT INTO knowledge_article(icon,name,internal_permission,active,body) VALUES ('🏭','SOP Produksi','write',1,'Prosedur standar produksi herbal: penimbangan, pencampuran, pengisian, pengemasan.'),
 		('🔬','SOP Quality Control','write',1,'Alur karantina - uji - release / reject batch.'),('📦','SOP Gudang','read',1,'Penerimaan, penyimpanan FIFO/FEFO, pengeluaran barang.')`)
 }

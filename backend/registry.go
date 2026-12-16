@@ -41,6 +41,16 @@ type Button struct {
 	Wizard  string   `json:"wizard,omitempty"` // model whose fields are asked in a dialog before running
 }
 
+// CalSpec describes a model's calendar view (Odoo <calendar date_start date_stop all_day color>).
+type CalSpec struct {
+	Start    string `json:"start"`              // date or datetime field
+	Stop     string `json:"stop,omitempty"`     // end field; empty = one-day / point events
+	Duration string `json:"duration,omitempty"` // hours field used when there is no stop field
+	AllDay   string `json:"allDay,omitempty"`   // boolean field; date fields are always all day
+	Color    string `json:"color,omitempty"`    // many2one/select field that picks the colour and the legend
+	Mode     string `json:"mode,omitempty"`     // default scale: month, week or day
+}
+
 type Model struct {
 	Name        string   `json:"name"`
 	Label       string   `json:"label"`
@@ -56,8 +66,9 @@ type Model struct {
 	RowButtons  []Button `json:"rowButtons,omitempty"`  // list: buttons on each row
 	ListButtons []Button `json:"listButtons,omitempty"` // list: buttons acting on the whole list
 	Stage       string   `json:"stage,omitempty"`       // many2one shown as a clickable status bar (crm stage_id)
-	Ribbon      string   `json:"ribbon,omitempty"`
-	StageScope  string   `json:"stageScope,omitempty"` // stages filtered by this field of the record (task stages per project)      // select field shown as a ribbon when not on its first value
+	Ribbon      string   `json:"ribbon,omitempty"`      // select field shown as a ribbon when not on its first value
+	StageScope  string   `json:"stageScope,omitempty"`  // stages filtered by this field of the record (task stages per project)
+	Calendar    *CalSpec `json:"calendar,omitempty"`    // the model offers a calendar view
 	Fields      []Field  `json:"fields"`
 }
 

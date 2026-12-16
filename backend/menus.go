@@ -32,6 +32,7 @@ func (mn Menu) G(groups ...int) Menu { mn.Groups = groups; return mn }
 // P / Gr open the action in pivot / graph view with the given defaults (Odoo view_mode + context).
 func (mn Menu) P(ctx string) Menu  { mn.Mode, mn.Ctx = "pivot", ctx; return mn }
 func (mn Menu) Gr(ctx string) Menu { mn.Mode, mn.Ctx = "graph", ctx; return mn }
+func (mn Menu) Cal() Menu          { mn.Mode = "calendar"; return mn }
 
 // group ids used below (see security.go)
 const (
@@ -80,8 +81,8 @@ var Menus = []Menu{
 			m("Lead Generation", x("Lead Mining Requests", "crm.iap.lead.mining.request"))).G(gSaleAdmin)).G(gSaleOwn, gSaleAdmin),
 
 	app("Time Off", "☂", "#e8833a",
-		m("My Time", mm("Dashboard", "hr.leave"), mm("My Time Off", "hr.leave"), x("My Allocations", "hr.leave.allocation")),
-		x("Overview", "hr.leave.report.calendar"),
+		m("My Time", mm("Dashboard", "hr.leave").Cal(), mm("My Time Off", "hr.leave"), x("My Allocations", "hr.leave.allocation")),
+		mm("Overview", "hr.leave").Cal(),
 		m("Management", mf("Time Off", "hr.leave", "state=confirm"), x("Allocations", "hr.leave.allocation")).G(gLeaveResp),
 		m("Reporting", mm("by Employee", "hr.leave").P("rows=employee_id&cols=holiday_status_id&measures=number_of_days"), mm("by Type", "hr.leave").Gr("rows=holiday_status_id&measures=number_of_days&chart=pie"), x("Balance", "hr.leave.employee.type.report").G(gLeaveAdmin)).G(gLeaveOfficer),
 		m("Configuration", mm("Time Off Types", "hr.leave.type"), x("Accrual Plans", "hr.leave.accrual.plan"), x("Public Holidays", "resource.calendar.leaves"),
@@ -91,7 +92,7 @@ var Menus = []Menu{
 		m("Configuration", x("Notifications", "res.users.settings"), x("Voice & Video", "res.users.settings"), x("Canned Responses", "mail.canned.response"), x("Roles", "res.role")),
 		m("Technical", x("Call History", "discuss.call.history")).G(gTechnical)).G(gUser),
 
-	app("Calendar", "31", "#f3a712", mm("Calendar", "calendar.event").G(gUser), x("Appointments", "appointment.type"), mm("Reporting", "calendar.event"),
+	app("Calendar", "31", "#f3a712", mm("Calendar", "calendar.event").Cal().G(gUser), x("Appointments", "appointment.type"), mm("Reporting", "calendar.event"),
 		m("Configuration", settingsMenu(), x("Reminders", "calendar.alarm").G(gTechnical)).G(gSettings, gTechnical)).G(gUser),
 
 	app("Appointments", "31✓", "#3b6ea5", x("Appointments", "appointment.type"), x("Shared Links", "appointment.invite").G(gApptUser),
@@ -238,7 +239,7 @@ var Menus = []Menu{
 
 	app("Maintenance", "🔧", "#3b6fb6",
 		mm("Dashboard", "maintenance.team").G(gMaintenance, gUser),
-		m("Maintenance", mm("Maintenance Requests", "maintenance.request"), mm("Maintenance Calendar", "maintenance.request")).G(gMaintenance, gUser),
+		m("Maintenance", mm("Maintenance Requests", "maintenance.request"), mm("Maintenance Calendar", "maintenance.request").Cal()).G(gMaintenance, gUser),
 		m("Equipment", mm("Work Centers", "mrp.workcenter").G(gWorkorders), mm("Machines & Tools", "maintenance.equipment")).G(gMaintenance, gUser),
 		m("Reporting", mm("Maintenance Requests Analysis", "maintenance.request").Gr("rows=stage&measures=__count&chart=bar"), x("Overall Equipment Effectiveness (OEE)", "mrp.workcenter.productivity"),
 			x("Losses Analysis", "mrp.workcenter.productivity")),

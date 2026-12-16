@@ -18,7 +18,7 @@ var crmModels = []Model{
 	{Name: "crm.lost.reason", Label: "Lost Reasons", NameField: "name", Fields: []Field{
 		ch("name", "Description").Req().L(), bo("active", "Active").Def("1"), ch("leads_count", "Leads Count").C().L()}},
 	{
-		Name: "crm.lead", Label: "Pipeline", NameField: "name", StateField: "won_status", Stage: "stage_id", Ribbon: "won_status",
+		Name: "crm.lead", Label: "Pipeline", NameField: "name", StateField: "won_status", Stage: "stage_id", Ribbon: "won_status", Calendar: &CalSpec{Start: "date_deadline", Color: "user_id", Mode: "month"},
 		Buttons: []Button{
 			{Name: "new_quotation", Label: "New Quotation", States: []string{"pending", "won"}, Primary: true, If: "type=opportunity"},
 			{Name: "won", Label: "Won", States: []string{"pending"}, Primary: true, If: "type=opportunity"},

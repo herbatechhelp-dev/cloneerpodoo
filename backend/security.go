@@ -1094,7 +1094,7 @@ func withEnv(r *http.Request, e *Env) *http.Request {
 // ownerDefaults: documents belong to the user creating them (salesperson, buyer, invoice user).
 func ownerDefaults(md *Model, in map[string]any, e *Env) {
 	switch md.Name {
-	case "sale.order", "purchase.order":
+	case "sale.order", "purchase.order", "calendar.event":
 		if empty(in["user_id"]) {
 			in["user_id"] = e.UID
 		}

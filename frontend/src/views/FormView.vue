@@ -42,8 +42,12 @@ onMounted(async () => {
   else {
     const r: Row = {}
     for (const f of meta.value.fields) if (f.default) r[f.name] = f.default
-    const d = route.query.d as string | undefined
-    if (d) { const i = d.indexOf('='); const k = d.slice(0, i), v = d.slice(i + 1); r[k] = meta.value.fields.find((f) => f.name === k)?.type === 'many2one' ? Number(v) : v }
+    // d=field=value, may repeat (calendar slot: start and stop)
+    for (const d of ([] as string[]).concat((route.query.d as any) ?? [])) {
+      const i = d.indexOf('='), k = d.slice(0, i), v = d.slice(i + 1)
+      const ft = meta.value.fields.find((f) => f.name === k)?.type
+      r[k] = ft === 'many2one' || ft === 'boolean' ? Number(v) : v
+    }
     for (const f of meta.value.fields) if (f.type === 'one2many') r[f.name] = []
     rec.value = r
     pristine = JSON.stringify(r)
