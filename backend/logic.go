@@ -209,6 +209,10 @@ func compute(md *Model, rows []map[string]any) {
 			computeProject(row)
 		case "project.task":
 			computeLead(row) // activity_state from activity_date_deadline
+		case "hr.employee":
+			computeEmployee(row)
+		case "hr.department":
+			computeDepartment(row)
 		case "crm.lost.reason":
 			var n int
 			db.QueryRow("SELECT COUNT(*) FROM crm_lead WHERE lost_reason_id=?", row["id"]).Scan(&n)

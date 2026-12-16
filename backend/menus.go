@@ -250,7 +250,7 @@ var Menus = []Menu{
 		m("Reports", x("Green Savings", "sign.request")),
 		m("Configuration", mm("Settings", "res.company").G(gSignAdmin), x("Fields", "sign.item.type").G(gTechnical), x("Tags", "sign.template.tag").G(gSignAdmin))).G(gSignUser),
 
-	app("Employees", "👥", "#8f5fe8", mm("Employees", "hr.employee").G(gEmpOfficer), mm("Directory", "hr.employee"), mm("Departments", "hr.department").G(gEmpOfficer, gUser),
+	app("Employees", "👥", "#8f5fe8", mv("Employees", "employees").G(gEmpOfficer), mv("Directory", "employees?directory=1"), mv("Departments", "departments").G(gEmpOfficer, gUser),
 		m("Reporting", mm("Employees", "hr.employee").Gr("rows=department_id&measures=__count&chart=bar")).G(gEmpOfficer),
 		m("Configuration", settingsMenu(),
 			m("Employee", x("Offboarding", "mail.activity.plan").G(gEmpAdmin), x("Work Locations", "hr.work.location"), x("Working Schedules", "resource.calendar"),

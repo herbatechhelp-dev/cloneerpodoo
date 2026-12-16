@@ -92,14 +92,17 @@ var extraModels = []Model{
 	// HR / Time Off
 	{Name: "hr.department", Label: "Departments", NameField: "name", Fields: []Field{
 		ch("name", "Department Name").Req().L(), m2o("parent_id", "Parent Department", "hr.department").L(), m2o("manager_id", "Manager", "hr.employee").L(),
-		ch("color", "Color"), bo("active", "Active").Def("1")}},
+		it("color", "Color Index").LO(), bo("active", "Active").Def("1"),
+		it("total_employee", "Employees").C().L(), it("absence_of_today", "Absent Today").C().LO(), it("leave_to_approve_count", "Time Off Requests").C().LO()}},
 	{Name: "hr.job", Label: "Job Positions", NameField: "name", Fields: []Field{
 		ch("name", "Job Position").Req().L(), m2o("department_id", "Department", "hr.department").L(), it("no_of_recruitment", "Target").L(), tx("description", "Job Description").P("Job Summary")}},
 	{Name: "hr.employee", Label: "Employees", NameField: "name", Fields: []Field{
-		ch("name", "Employee's Name").Req().L(), ch("job_title", "Job Title").L(),
+		ch("name", "Employee's Name").Req().L(), ch("job_title", "Job Title").L(), ch("category_names", "Tags").W("tags").Rt(),
 		ch("work_email", "Work Email").L(), ch("work_phone", "Work Phone").L(), ch("mobile_phone", "Work Mobile"),
 		m2o("department_id", "Department", "hr.department").L().Rt(), m2o("job_id", "Job Position", "hr.job").Rt(), m2o("parent_id", "Manager", "hr.employee").L().Rt(),
-		m2o("coach_id", "Coach", "hr.employee").Rt(),
+		m2o("coach_id", "Coach", "hr.employee").Rt(), ch("work_location_name", "Work Location").Rt(),
+		sel("presence_state", "Presence", "present", "Present", "absent", "Absent", "undetermined", "Undetermined").C().LO(), ch("leave_type_today", "Time Off Today").C().LO(),
+		it("child_count", "Direct Reports").C().LO(), it("color", "Color Index").LO(),
 		m2o("user_id", "Related User", "res.users").P("Settings"), sel("employee_type", "Employee Type", "employee", "Employee", "worker", "Worker", "student", "Student", "trainee", "Trainee", "contractor", "Contractor", "freelance", "Freelancer").P("Settings").Def("employee"),
 		ch("barcode", "Badge ID").P("Settings"), ch("pin", "PIN Code").P("Settings"),
 		ch("private_street", "Private Address").P("Private Information"), ch("private_email", "Private Email").P("Private Information"),
@@ -274,8 +277,7 @@ func seedExtra(tx *sql.Tx) {
 		(5,'Warehouse Staff','Staff Gudang','gudang@herbatech.example',4,5,'employee',1),
 		(6,'Production Staff','Operator Produksi','produksi@herbatech.example',2,6,'employee',1),
 		(7,'QC Analyst','QC Analyst','qc@herbatech.example',3,7,'employee',1)`)
-	q(`UPDATE hr_employee SET parent_id=1 WHERE id>1`)
-	q(`UPDATE hr_department SET manager_id=1 WHERE id=1`)
+	seedOrganisation(tx)
 	q(`INSERT INTO hr_leave_type(id,name,requires_allocation,leave_validation_type,request_unit,unpaid,active) VALUES
 		(1,'Paid Time Off','yes','hr','day',0,1),(2,'Sick Time Off','no','hr','day',0,1),(3,'Compensatory Days','yes','manager','day',0,1),(4,'Unpaid','no','hr','day',1,1)`)
 	q(`INSERT INTO hr_leave(employee_id,holiday_status_id,request_date_from,request_date_to,number_of_days,name,state) VALUES
